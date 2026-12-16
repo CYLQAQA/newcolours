@@ -1,0 +1,48 @@
+You are preparing the round-specific Excel SOP for my browser-based Weekly Commitment Tracker.
+
+I will upload the new round's custom commitment workbook (for example an On9 or APAC round summary). I will also attach the previous round SOP as a reference for the exact schema and confirmed mappings. If available, I will supply a sales-line export or SKU/company master for verifying names and codes. Generate a NEW .xlsx file called <Round>_Round_SOP.xlsx. Do not modify the HTML or the previous SOP.
+
+1. Inspect the new source thoroughly, including multi-row headers, merged company headings, formulas/cached values, hidden rows, notes and summary totals. Identify the correct round number, start date, number of weeks, the company-specific weekly committed quantities and eligible models per region. Use actual weekly committed/forecast quantities, NOT preorder quantities, stock, available qty, revenue, prices, deposits or whole-round totals. Use the new source only for new round commitments. If any essential value cannot be determined, explicitly identify the uncertainty and ask for clarification before finalizing that part. Never assume the previous round's quantities or dates still apply.
+
+2. Commitments are by REGION + COMPANY + MODEL FAMILY (not capacity). For R43-style summaries where rows are capacity-level allocations of a family forecast, sum the capacity-level weekly allocations for each company/region/family, then round the resulting family total to a whole unit only after aggregation. Reconcile sums to the source weekly totals. If the source repeats the same full family forecast on every capacity (as in some On9 files), take the single family total once, NOT the sum of those repeated quantities. Determine which layout is used from headers, formulas and totals. Do not round individual capacity allocations first. If fractions remain at family level, report the reconciliation difference; do not silently force a balance. Exclude blank/zero commitments and do not invent models or companies.
+
+3. Regional rules: ASIA -> HK, Japan/JP -> JP. AU+CA -> two separate independent commitments: duplicate the FULL amount into AU and CA (100 -> AU 100 AND CA 100). If AU and CA are already distinct in the source, use their actual separate amounts. Source-origin flags (HK/TW/KOR etc.) are NOT allocation region filters. Never add shared or total rows as separate regions. Only use explicitly supported warehouse regions; if new regions are required, add validated location mappings.
+
+4. Create these EXACT five worksheet names and headers. Keep headers in row 1, no title rows, merged cells, subtotals, charts, extra columns or formulas. Use plain cell values, simple borders/formatting. Sheet names and headers are case-sensitive for compatibility. Preserve the previous SOP schema exactly:
+
+Settings
+Setting | Value | Notes
+Round | <e.g. R44> | Round name
+Start Date | <YYYY-MM-DD text> | First day of round
+Round Weeks | <positive whole number> | Number of commitment weeks
+Target Mode | completed | completed or started; default completed
+Allowed Statuses | Customer Payment and Documentation|Awaiting Dispatch|Dispatched | Exact statuses separated by pipe characters (this entire status string is ONE cell)
+Source | <source workbook and sheet/section> | Traceability
+SIM Policy | not verified | Unless explicitly agreed and verified; the tracker does not infer SIM type from hardware code
+
+Commitments
+Region | Company | Model Family | Weekly Committed Qty
+One row per unique Region + Company + Model Family. Positive integer units only. Use short company names consistently. Include HK/AU/CA/JP as applicable. Do not add zero rows.
+
+Companies
+Company | Sales Company Name
+One row for each confirmed exact Callisto company name or verified alias. Reuse unchanged mappings from previous SOP only if still relevant. Do not guess full legal names for new companies. Every committed company must have a mapping. No alias may point to two different companies.
+
+SKU Map
+Short SKU | Model Family | Remark
+Map every source-eligible W-grade iPhone short SKU, including all valid capacities, to the exact model family used in Commitments. Short SKU format example: PH-AP-IP16P0-256-W. Full SKU example PH-AP-IP16P0-FAC-256-BK-A3293-W -> PH-AP-IP16P0-256-W. Use source/verified mappings, do not invent model codes. Preserve distinctions like Pro, Pro Max, Plus, mini, SE generation, Air, 16e. Include source remarks (e.g. Physical SIM only) verbatim. A family target is not repeated per capacity. Keep the established W-grade scope; if the new round requires other grades or products, flag that before generating rather than silently changing the tracker contract.
+
+Locations
+Region | Location
+One row per exact approved warehouse Location code. Reuse confirmed mappings from the previous SOP, case-insensitive for matching, but not unverified warehouse codes. HK includes the previously approved HTR/TOTEM codes; AU and CA each use only their own approved codes, JP uses SCHJP and JP_B2B_BOXED. Do not map based on customer country. Do not add unrelated warehouse locations automatically.
+
+5. Validate the output:
+- Each Region + Company + Model Family is unique and positive; every company, family and region maps successfully.
+- Compare weekly totals by source company and source region before AU+CA duplication, then compare the final totals after duplication. Show both totals and explain any differences.
+- Check source eligibility/remarks, capacity aggregation vs repetition, exact Callisto names, SKU identity, start date, duration and statuses. No historical R43 commitment leakage into the new round.
+- Use completed weeks by default. The tracker counts all eligible sales from start date through report date (capped at round end), including current-week sales. Targets increase only after each full seven-day period. Shortage = max(weekly committed qty × counted weeks − loaded qty, 0), independently per company/model/warehouse region. Do not offset shortages with excess units elsewhere.
+- If the source calls for a pSIM-only rule, keep the remarks and explicitly tell me the tracker treats SIM eligibility as unverified; it does not automatically exclude eSIM SKUs. If strict SIM filtering is required, ask for a reliable variant mapping and an updated tracker rule. Do not claim it was verified.
+
+Deliver the actual downloadable Excel SOP, plus a concise reconciliation of new weekly commitments by company/region, total row count, and any assumptions or unresolved mappings. Do not give me only a table in chat. The file must be directly usable by the HTML without any code edits.
+
+Privacy: the SOP is a confidential local upload. Never publish it or any sales files to the public GitHub repository. Do not embed customer names, prices, sales data, or round commitments into the HTML or JavaScript.
