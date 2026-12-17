@@ -8,7 +8,7 @@ I will upload the new round's custom commitment workbook (for example an On9 or 
 
 3. Regional rules: ASIA -> HK, Japan/JP -> JP. AU+CA -> one shared commitment pool: enter the full amount ONCE with Region AU+CA (100 -> AU+CA 100). Sales from either AU or CA count toward that one commitment. If the source has identical AU and CA rows representing the same full commitment, take the amount once. If different positive quantities are shown, confirm the intended shared target rather than silently adding or choosing one. If the source explicitly identifies separate component allocations of a shared target, reconcile their sum to the confirmed shared total. Source-origin flags (HK/TW/KOR etc.) are NOT allocation region filters. Never double-count a shared total and its component rows. Only use explicitly supported warehouse regions; if new regions are required, add validated location mappings.
 
-4. Create these EXACT five worksheet names and headers. Keep headers in row 1, no title rows, merged cells, subtotals, charts, extra columns or formulas. Use plain cell values, simple borders/formatting. Sheet names and headers are case-sensitive for compatibility. Preserve the previous SOP schema exactly:
+4. Create these EXACT five required worksheet names and headers. For confirmed company-specific location exceptions, include the optional sixth Location Overrides worksheet below. Keep headers in row 1, no title rows, merged cells, subtotals, charts, extra columns or formulas. Use plain cell values, simple borders/formatting. Sheet names and headers are case-sensitive for compatibility. Preserve the required SOP schema exactly:
 
 Settings
 Setting | Value | Notes
@@ -26,7 +26,7 @@ One row per unique commitment pool (Region) + Company + Model Family. Positive i
 
 Companies
 Company | Sales Company Name
-One row for each confirmed exact Callisto company name or verified alias. Reuse unchanged mappings from previous SOP only if still relevant. Do not guess full legal names for new companies. Every committed company must have a mapping. No alias may point to two different companies.
+One row for each confirmed exact Callisto company name or verified alias. When a contract changes company name and historical orders should be combined, map both exact sales names to the same canonical Company and retain the commitment once. Reuse unchanged mappings from previous SOP only if still relevant. Do not guess full legal names for new companies. Every committed company must have a mapping. No alias may point to two different companies.
 
 SKU Map
 Short SKU | Model Family | Remark
@@ -34,13 +34,17 @@ Map every source-eligible W-grade iPhone short SKU, including all valid capaciti
 
 Locations
 Region | Location
-One row per exact approved warehouse Location code. Reuse confirmed mappings from the previous SOP, case-insensitive for matching, but not unverified warehouse codes. HK includes the previously approved HTR/TOTEM codes; AU and CA each use only their own approved codes (keep them separate in Locations; the tracker pools them for commitments), JP uses SCHJP and JP_B2B_BOXED. Do not map based on customer country. Do not add unrelated warehouse locations automatically.
+One row per exact approved warehouse Location code. Reuse confirmed mappings from the previous SOP, case-insensitive for matching, but not unverified warehouse codes. HK includes the previously approved HTR/TOTEM codes; AU and CA each use only their own approved codes (keep them separate in Locations; the tracker pools them for commitments), JP uses SCHJP and JP_B2B_BOXED. Do not map based on customer country. Do not add unrelated warehouse locations automatically. Map a warehouse to its confirmed default allocation region for this round; this may differ from its physical country. Never carry forward a round-specific warehouse exception or company alias without confirmation.
+
+Location Overrides (optional; only if a round-specific exception is confirmed)
+Company | Location | Count As Region | If No Commitment
+Use the exact canonical Company from Companies, an exact Location from Locations, the confirmed preferred region, and one of: Default (use the preferred region if the family has a positive weekly commitment there; otherwise use the default mapped location region only if the family is committed there; exclude if neither is committed) or Exclude (exclude when no preferred-region commitment exists). Overrides operate per company/model family, not on remaining shortfall, and are applied after alias resolution. No duplicate company/location overrides. All non-committed company/model/region combinations are excluded from the report and totals, including location overrides. Excess is only shown against an existing positive weekly commitment.
 
 5. Validate the output:
 - Each Region + Company + Model Family is unique and positive; every company, family and region maps successfully.
 - Compare weekly totals by source company and commitment pool. Reconcile AU+CA once, and verify that identical duplicated AU and CA commitments are not added together. Explain any differences.
 - Check source eligibility/remarks, capacity aggregation vs repetition, exact Callisto names, SKU identity, start date, duration and statuses. No historical R43 commitment leakage into the new round.
-- Use completed weeks by default. The tracker counts all eligible sales from start date through report date (capped at round end), including current-week sales. Targets increase only after each full seven-day period. Shortage = max(weekly committed qty × counted weeks − loaded qty, 0), independently per company/model/commitment pool. For AU+CA, loaded qty is AU loaded + CA loaded; the shared target is counted once. Do not offset shortages with excess units from unrelated companies, families or pools.
+- Use completed weeks by default. The tracker counts all eligible sales from start date through report date (capped at round end), including current-week sales. Targets increase only after each full seven-day period. Shortage = max(weekly committed qty × counted weeks − loaded qty, 0), independently per company/model/commitment pool. For AU+CA, loaded qty is AU loaded + CA loaded; the shared target is counted once. Excess Units = max(loaded qty − counted commitment, 0). Never offset shortages with excess units from unrelated companies, families or pools.
 - If the source calls for a pSIM-only rule, keep the remarks and explicitly tell me the tracker treats SIM eligibility as unverified; it does not automatically exclude eSIM SKUs. If strict SIM filtering is required, ask for a reliable variant mapping and an updated tracker rule. Do not claim it was verified.
 
 Deliver the actual downloadable Excel SOP, plus a concise reconciliation of new weekly commitments by company/region, total row count, and any assumptions or unresolved mappings. Do not give me only a table in chat. The file must be directly usable by the HTML without any code edits.
