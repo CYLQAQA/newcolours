@@ -110,10 +110,11 @@ function preview(){
 }
 el('view').onchange=()=>{el('findRow').value='';preview()};
 el('findRow').oninput=()=>{clearTimeout(timer);timer=setTimeout(preview,180)};
-el('merged').onclick=()=>{
+el('merged').onclick=async()=>{
  lock(true);notice('Preparing Excel…');
  let w;
  try{
+  await prepareFX(data.rows);
   w=new Worker('../../salesmerger-export-worker.js');
   w.onerror=e=>{w.terminate();fail(e.message||'Export worker unavailable')};
   w.onmessage=({data:d})=>{
@@ -123,13 +124,18 @@ el('merged').onclick=()=>{
    notice('Excel ready.');lock(false);
   };
   const {rows,headers,original,duplicates,conflicts,missing}=data;
-  w.postMessage({rows:rows.filter(allowed),headers,original,duplicates,conflicts,unmapped:missing});
+  for(const r of rows){
+   r.USD_Rate=rateFor(r);r.USD_Total=Number(r.Total)*r.USD_Rate;
+   r.FX_Source=overrides.has(String(r.Currency).trim().toUpperCase())?'Manual':fxLabel;
+  }
+  w.postMessage({rows:rows.filter(allowed),headers:[...headers,'USD_Rate','USD_Total','FX_Source'],original,duplicates,conflicts,unmapped:missing});
  }catch(e){w?.terminate();fail(e.message)}
 };
 el('openReports').onclick=async()=>{
  lock(true);notice('Preparing reports…');
  await new Promise(r=>setTimeout(r,40));
  try{
+  await prepareFX(data.rows);
   const status=new Set(data.rows.filter(allowed).map(r=>String(r.OrderStatus).trim()));
   await buildAll({rows:data.rows.map(r=>({...r})),skuMap:data.skuMap,status});
   el('imports').textContent=csv(files[0])?'Add more CSVs / Review':'Import / Review';

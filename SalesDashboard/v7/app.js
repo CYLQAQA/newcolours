@@ -11,11 +11,6 @@ const IS_SNAPSHOT = !!SNAPSHOT_DATA;
 // ---- Constants matching the Python script -------------------
 const WORKING_GRADES = ['A','B','Z','C','W','NB','N','AS','CP','WP'];
 const DAMAGED_GRADES = ['Cx','D','Dx','F'];
-const BACKUP_RATES = {
-  USD:1.0, AUD:0.63, JPY:0.0069, EUR:1.12, GBP:1.33, AED:0.27, HKD:0.128,
-};
-// Rates from the Last Selling Price tool (Oct 2025) — editable from the UI in pricing mode
-const RATES = { USD:1.0, AUD:0.6500, EUR:1.1628, AED:0.2723, GBP:1.3514, JPY:0.00661, CAD:0.7143 };
 // Category code lookup (from the Last Selling Price tool) — derived from SKU's first segment
 const CATEGORY_LOOKUP = { AC:'Accessories', EP:'Environment Products', CP:'Computers', LP:'Laptops', PH:'Smartphones', WB:'Wearables', TB:'Tablets' };
 // Excluded company-name patterns. A row is dropped if its CompanyName contains any
@@ -166,10 +161,7 @@ function gradeCondition(grade) {
   if (DAMAGED_GRADES.includes(grade)) return 'Damaged';
   return 'Unknown';
 }
-function getRate(currency) {
-  currency = String(currency||'USD').trim().toUpperCase();
-  return BACKUP_RATES[currency] ?? 1.0;
-}
+
 function enrichRows(rows) {
   // Enrich ALL rows first (so derived fields exist), then filter out excluded companies.
   const excluded = (EXCLUDED_PATTERNS || []).map(p => String(p).toLowerCase()).filter(Boolean);
@@ -193,7 +185,7 @@ function enrichRows(rows) {
     const firstSeg = (r.SKU || '').split('-')[0] || '';
     r.Category = CATEGORY_LOOKUP[firstSeg] || 'Other';
     const curr = String(r.Currency || 'USD').trim().toUpperCase();
-    const rate = (RATES[curr] ?? BACKUP_RATES[curr] ?? 1.0);
+    const rate = rateFor(r);
     r.rate = rate;
     r.USD_Total = r.Total * rate;
     r.perUnit = r.Quantity > 0 ? r.Total / r.Quantity : 0;
@@ -1145,45 +1137,87 @@ function applyModeVisibility() {
 }
 
 // ---- Currency rates editor ---------------------------------
-function populateRateGrid() {
-  const grid = document.getElementById('rateGrid');
-  if (!grid) return;
-  grid.innerHTML = '';
-  for (const [k, v] of Object.entries(RATES)) {
-    const lab = document.createElement('label');
-    lab.innerHTML = `<span>${k}</span>`;
-    const inp = document.createElement('input');
-    inp.type = 'number'; inp.step = '0.0001'; inp.min = '0'; inp.value = v; inp.dataset.curr = k;
-    inp.addEventListener('change', () => {
-      const n = parseFloat(inp.value);
-      if (!isNaN(n) && n > 0) {
-        RATES[k] = n;
-        for (const r of RAW) r.rate = (RATES[(r.Currency||'USD').toUpperCase()] ?? BACKUP_RATES[(r.Currency||'USD').toUpperCase()] ?? 1);
-        recomputeDerived(); renderAll();
-      }
-    });
-    lab.appendChild(inp);
-    grid.appendChild(lab);
-  }
+const fxCodes=['USD','EUR','GBP','JPY','AUD','AED','CAD','HKD'];
+const RATES=Object.create(null), overrides=new Set();
+let baseRates={},fxLabel='',loadingFX;
+const fxKey='sales.fx.usd.v7';
+function rateFor(row){
+ const code=String(row.Currency??'').trim().toUpperCase();
+ if(!(RATES[code]>0))throw Error('No USD conversion for '+(code||'blank currency')+'. Check the file or refresh FX.');
+ return RATES[code];
 }
-function recomputeDerived() {
-  for (const r of RAW) {
-    const rate = r.rate ?? ((RATES[(r.Currency||'USD').toUpperCase()] ?? BACKUP_RATES[(r.Currency||'USD').toUpperCase()] ?? 1));
-    r.USD_Total = r.Total * rate;
-    r.perUnitUsd = r.perUnit * rate;
-  }
+function fxStatus(){
+ const text=fxLabel+(overrides.size?' · Manual: '+[...overrides].join(', '):'');
+ for(const id of ['fxStatus','fxReview'])document.getElementById(id).textContent=text;
 }
-document.getElementById('updateRates')?.addEventListener('click', () => {
-  recomputeDerived(); renderAll();
-});
-document.getElementById('resetRates')?.addEventListener('click', e => {
-  e.preventDefault();
-  Object.assign(RATES, { USD:1.0, AUD:0.6500, EUR:1.1628, AED:0.2723, GBP:1.3514, JPY:0.00661, CAD:0.7143 });
-  populateRateGrid();
-  for (const r of RAW) r.rate = (RATES[(r.Currency||'USD').toUpperCase()] ?? 1);
-  recomputeDerived(); renderAll();
-});
-
+function applyRates(){
+ for(const r of RAW){r.rate=rateFor(r);r.USD_Total=r.Total*r.rate;r.perUnitUsd=r.perUnit*r.rate}
+ fxStatus();populateRateGrid();renderAll();
+}
+function populateRateGrid(){
+ const grid=document.getElementById('rateGrid');grid.replaceChildren();
+ for(const code of Object.keys(RATES)){
+  const label=document.createElement('label'),input=document.createElement('input');
+  label.textContent=code;
+  input.type='number';input.step='any';input.min='0';input.value=Number(RATES[code].toPrecision(10));input.disabled=code==='USD';
+  input.onchange=()=>{
+   if(!Number.isFinite(input.valueAsNumber)||input.valueAsNumber<=0){input.value=RATES[code];return}
+   RATES[code]=input.valueAsNumber;overrides.add(code);applyRates();
+  };
+  label.append(input);grid.append(label);
+ }
+}
+function refreshFX(force=false){
+ if(loadingFX)return loadingFX;
+ loadingFX=(async()=>{
+  let data,cached,warning='';
+  try{cached=JSON.parse(localStorage.getItem(fxKey))}catch{}
+  const valid=d=>d?.base_code==='USD'&&d.result==='success'&&Number.isFinite(d.time_last_update_unix)&&fxCodes.every(c=>Number.isFinite(d.rates?.[c])&&d.rates[c]>0);
+  if(!force&&valid(cached)&&cached.time_next_update_unix*1000>Date.now())data=cached;
+  else try{
+   const res=await fetch('https://open.er-api.com/v6/latest/USD',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+   data=await res.json();
+   if(!res.ok||!valid(data))throw Error();
+   try{localStorage.setItem(fxKey,JSON.stringify(data))}catch{}
+  }catch{
+   if(!valid(cached)){fxLabel='FX unavailable. Refresh FX before opening reports.';fxStatus();throw Error(fxLabel)}
+   data=cached;warning='Refresh failed · cached · ';
+  }
+  const date=new Date(data.time_last_update_unix*1000).toISOString().slice(0,10);
+  if(Date.now()-data.time_last_update_unix*1000>48*3600000)warning+='Older than 48h · ';
+  const values=Object.create(null);
+  for(const [k,v] of Object.entries(data.rates))if(/^[A-Z]{3}$/.test(k)&&v>0)values[k]=1/v;
+  values.USD=1;
+  baseRates=values;
+  for(const k of new Set([...fxCodes,...Object.keys(RATES)]))if(!overrides.has(k)&&values[k])RATES[k]=values[k];
+  fxLabel=warning+'Daily FX · '+date+' UTC';
+  applyRates();
+ })().finally(()=>{loadingFX=null});
+ return loadingFX;
+}
+async function prepareFX(rows){
+ await refreshFX();
+ for(const r of rows){
+  const k=String(r.Currency??'').trim().toUpperCase();
+  if(!RATES[k]&&baseRates[k])RATES[k]=baseRates[k];
+  rateFor(r);
+ }
+ populateRateGrid();
+}
+for(const id of ['updateRates','refreshFX'])document.getElementById(id).onclick=async e=>{
+ const b=e.currentTarget;b.disabled=true;
+ try{await refreshFX(true)}catch(err){alert(err.message)}finally{b.disabled=false}
+};
+document.getElementById('resetRates').onclick=e=>{
+ e.preventDefault();overrides.clear();
+ for(const k of Object.keys(RATES))RATES[k]=baseRates[k];
+ applyRates();
+};
+if(IS_SNAPSHOT){
+ Object.assign(RATES,SNAPSHOT_DATA.fx?.rates);
+ for(const r of RAW)RATES[String(r.Currency).trim().toUpperCase()]=r.rate;
+ baseRates={...RATES};fxLabel=SNAPSHOT_DATA.fx?.label||'Snapshot FX';fxStatus();populateRateGrid();
+}else refreshFX().catch(()=>{});
 // ---- Excluded company patterns ------------------------------
 function renderExcludedChips() {
   const host = document.getElementById('excludedChips');
@@ -1301,7 +1335,7 @@ function rebuildFilteredRaw() {
       const copy = {...r};
       // Recompute perUnit / perUnitUsd in case rates have been edited since cache
       copy.perUnit = copy.Quantity > 0 ? copy.Total / copy.Quantity : 0;
-      const rate = ((RATES[(copy.Currency||'USD').toUpperCase()] ?? BACKUP_RATES[(copy.Currency||'USD').toUpperCase()] ?? 1));
+      const rate = rateFor(copy);
       copy.rate = rate;
       copy.perUnitUsd = copy.perUnit * rate;
       copy.USD_Total = copy.Total * rate;
@@ -2222,7 +2256,7 @@ function downloadSnapshot() {
       const data = {
         rows: RAW,
         skuNameMap: SKU_NAME_MAP,
-        state: snapshotState(),
+        state: snapshotState(), fx:{rates:RATES,label:document.getElementById("fxStatus").textContent},
       };
       const json = JSON.stringify(data);
       const dataScript = `<script id="__snapshotData" type="application/json">${json.replace(/<\/script>/gi, '<\\/script>')}<\/script>`;

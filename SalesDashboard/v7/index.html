@@ -197,10 +197,10 @@
       </div>
     </details>
 
-    <details class="filter-group" open data-mode-show="pricing">
+    <details class="filter-group" open>
       <summary>Currency rates (USD per unit) — <a href="#" id="resetRates" style="font-size:11px;color:var(--accent);text-decoration:none">reset</a></summary>
-      <div class="rate-grid" id="rateGrid" style="margin-top:6px"></div>
-      <button class="btn-mini" id="updateRates" style="margin-top:6px">Update rates</button>
+      <small id="fxStatus">Loading FX…</small> <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates by ExchangeRate-API</a><div class="rate-grid" id="rateGrid" style="margin-top:6px"></div>
+      <button class="btn-mini" id="updateRates" style="margin-top:6px">Refresh FX</button>
     </details>
   </aside>
 
@@ -312,7 +312,7 @@
 <div id="files"></div>
 <div class="bar"><button id="clearFiles" class="btn-mini">Clear files</button><span id="mappingState" role="status">Loading SKU mapping from GitHub…</span><button class="btn-mini" id="refreshMap">Refresh mapping</button></div>
 <details><summary>Use a custom SKU workbook</summary><input type="file" id="mappingFile" accept=".xls,.xlsx"><small>Refresh mapping to switch back to GitHub.</small></details>
-<small id="coverage"></small><small>Slash dates use day/month/year.</small>
+<div class="bar"><span id="fxReview">Loading FX…</span><a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates by ExchangeRate-API</a><button id="refreshFX" class="btn-mini">Refresh FX</button></div><small>One daily USD rate set applies to all sales dates.</small><small id="coverage"></small><small>Slash dates use day/month/year.</small>
 <div id="csvSettings"><label><input type="checkbox" id="dedup" checked> Remove identical rows within each CSV</label>
 <label><input type="checkbox" id="snapshots"> Complete order snapshots</label>
 <small>Only enable snapshots if exports contain every line of each order. The newest timestamped file wins. Otherwise conflicts are held for review.</small></div>
@@ -327,7 +327,7 @@
 <small>Dashboard totals also follow the company exclusions and report filters. Merged Excel includes the selected statuses across all companies and separate audit sheets.</small>
 <div class="bar"><button class="btn secondary" id="merged">Export merged Excel</button><button class="btn" id="openReports">Open dashboard</button></div>
 </section></dialog>
-<script src="app.js"></script>
-<script src="import.js?v=20261217"></script>
+<script src="app.js?v=fx17"></script>
+<script src="import.js?v=fx17"></script>
 </body>
 </html>
