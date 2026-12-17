@@ -12,7 +12,7 @@ Daily workflow
 - Wait for the repository SKU reference to load; upload the current round SOP.
 - Select one or more cumulative sales CSV or XLSX files and verify the report date and target mode.
 - Generate report, review any warnings, and download Excel and checks if needed.
-- The workbook has the five approved columns and independent regional tabs. The SOP controls scope, statuses, dates, company aliases, exact locations, model eligibility and committed quantities.
+- The workbook has the five approved columns and one tab per commitment pool (HK, AU+CA, JP, and additional configured regions). The SOP controls scope, statuses, dates, company aliases, exact locations, model eligibility and committed quantities.
 - The master reference uses the first worksheet with sku and en_name headers; pricing_sku is supported. Master mapping enriches sales but cannot expand SOP eligibility. Conflicting master keys are excluded from enrichment.
 - CSV: the 16 original Callisto Sales Merger headers are required, in any order. UTF-8 and BOM-marked UTF-16 are accepted. Identical rows are optionally removed within each raw CSV; audit records are retained. Disable this option if repeated identical rows are known to be legitimate.
 - XLSX: imports only Combined Sales and numbered continuation tabs, or a single worksheet with the original sales columns. Other audit tabs are ignored. The tracker does not deduplicate within processed XLSX files. A filtered workbook may omit eligible sales.
@@ -21,7 +21,7 @@ Daily workflow
 
 New rounds
 - Copy or download the SOP generation prompt from the page; attach the new commitment source and previous SOP privately in ChatGPT. Upload the resulting SOP to the tracker. No repo changes needed per round.
-- Current contract: W-grade iPhone model families, complete-week targets by default; current-week sales count, AU/CA are independent, physical-SIM eligibility remains unverified. No excess units offset unrelated shortages.
+- Current contract: W-grade iPhone model families, complete-week targets by default; current-week sales count, AU and CA share one target per company/model family, physical-SIM eligibility remains unverified. AU+CA is the preferred Commitment region; keep exact AU and CA warehouse mappings distinct in Locations. Legacy SOPs with identical AU and CA targets are collapsed to one; a single AU or CA target is shared by both regions. Conflicting positive AU/CA quantities require a confirmed single AU+CA target. No excess units offset unrelated shortages.
 
 Files
 commitmenttracker.html    Page
@@ -32,4 +32,4 @@ round-sop-prompt.txt      Public generic prompt, fetched automatically
 libs/jszip.min.js         Bundled JSZip dependency with license notice
 
 Validation
-Browser-based regression tests passed with equivalent CSV, processed XLSX, duplicate CSV input, and synthetic status-conflict cases. A local test SKU reference fixture was used because the live binary master could not be fetched in the test environment. The actual GitHub Pages deployment and live reference still require a smoke test after publishing. No existing repository files have been changed. The shared preparation code is implemented for this tracker; migrating the existing Sales Merger to it is a separate future change.
+Browser-based regression tests passed with equivalent CSV, processed XLSX, duplicate CSV input, and synthetic status-conflict cases. A local test SKU reference fixture was used because the live binary master could not be fetched in the test environment. The actual GitHub Pages deployment and live reference still require a smoke test after publishing. The AU+CA update changes the tracker calculation, page and SOP prompt only; other repository tools are unaffected. The shared preparation code is implemented for this tracker; migrating the existing Sales Merger to it is a separate future change.
