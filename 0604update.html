@@ -2985,13 +2985,11 @@ for(const country of countries){
       let r = 2;
       for(const country of countries){
         const models = [...byCountry.get(country).keys()].sort();
-        let regionTotal = 0;
         for(const hdr of models){
           const item = byCountry.get(country).get(hdr);
           const subtotal = item.qty || 0;
           const regionModelGrade = String(country || '') + String(hdr || '');
           grand += subtotal;
-          regionTotal += subtotal;
 
           let c = 1;
           ws.getCell(r,c).value = country; ws.getCell(r,c).border = borderThin; c++;
@@ -3026,16 +3024,6 @@ for(const country of countries){
             }
           }
         }
-
-        // Region subtotal makes the one-sheet export easier to audit.
-        let tc = 1;
-        ws.getCell(r,tc).value = country; ws.getCell(r,tc).font = {bold:true}; ws.getCell(r,tc).border = borderThin; tc++;
-        ws.getCell(r,tc).value = ''; ws.getCell(r,tc).border = borderThin; tc++;
-        ws.getCell(r,tc).value = country + ' Total'; ws.getCell(r,tc).font = {bold:true}; ws.getCell(r,tc).border = borderThin; tc++;
-        ws.getCell(r,tc).value = regionTotal; ws.getCell(r,tc).font = {bold:true}; ws.getCell(r,tc).numFmt = '#,##0'; ws.getCell(r,tc).alignment = {horizontal:'right'}; ws.getCell(r,tc).border = borderThin; tc++;
-        if(showFloor){ ws.getCell(r,tc).value = ''; ws.getCell(r,tc).border = borderThin; tc++; }
-        if(showLastAsp){ ws.getCell(r,tc).value = ''; ws.getCell(r,tc).border = borderThin; tc++; }
-        r++;
       }
 
       let totalCol = 1;
