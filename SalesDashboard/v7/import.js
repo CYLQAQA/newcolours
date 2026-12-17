@@ -35,20 +35,41 @@ function display(){
  el('processSales').disabled=!files.length;
  el('csvSettings').hidden=files.length>0&&!csv(files[0]);
 }
-function invalidate(){data=sets=null;notice('');el('review').hidden=true;display()}
+function invalidate(){el('coverage').textContent='';data=sets=null;notice('');el('review').hidden=true;display()}
 el('clearFiles').onclick=()=>{files=[];invalidate()};
 for(const id of ['dedup','snapshots','mappingFile'])el(id).onchange=invalidate;
 for(const id of ['cancelled','submitted'])el(id).onchange=()=>{if(data)review()};
+const state=el('mappingState');
+el('mappingFile').onchange=()=>{
+ invalidate();
+ if(!el('mappingFile').files.length)return refresh();
+ state.textContent='Custom mapping · '+el('mappingFile').files[0].name;
+};
+function start(){
+  if(worker)return;
+  worker=new Worker('worker.js?v=20261217');
+  worker.onerror=e=>{worker.terminate();worker=null;state.textContent='Mapping unavailable';fail(e.message||'Import worker unavailable. Check your connection and retry.')};
+  worker.onmessage=({data:d})=>{
+   if(d.referenceCount!=null||d.referenceError){
+    if(!el('mappingFile').files.length)state.textContent=d.referenceError||'GitHub · '+fmtNum(d.referenceCount)+' SKUs loaded';
+    return;
+   }
+   if(d.error)return fail(d.error);
+   if(d.progress)return notice(d.progress+'…');
+   el('coverage').textContent=fmtNum(d.rows.length-d.missing.length)+' of '+fmtNum(d.rows.length)+' sales rows matched before filters · '+fmtNum(new Set(d.missing.map(r=>r.SKU.replace(/-[^-]*$/,'').trim().toLowerCase())).size)+' unmatched base SKUs. See Unmapped for details.';
+   data=d;display();review();lock(false);
+  };
+ }
+function refresh(){
+ invalidate();worker?.terminate();worker=null;el('mappingFile').value='';
+ state.textContent='Loading SKU mapping from GitHub…';
+ try{start();worker.postMessage({preload:true})}catch(e){state.textContent=e.message}
+}
+el('refreshMap').onclick=refresh;
 el('processSales').onclick=()=>{
  invalidate();lock(true);notice('Starting import…');
  try{
-  worker??=new Worker('worker.js');
-  worker.onerror=e=>{worker.terminate();worker=null;fail(e.message||'Import worker unavailable. Check your connection and retry.')};
-  worker.onmessage=({data:d})=>{
-   if(d.error)return fail(d.error);
-   if(d.progress)return notice(d.progress+'…');
-   data=d;display();review();lock(false);
-  };
+  start();
   worker.postMessage({files,dedup:el('dedup').checked,snapshots:el('snapshots').checked,mapping:el('mappingFile').files[0]});
  }catch(e){fail(e.message)}
 };
@@ -115,5 +136,5 @@ el('openReports').onclick=async()=>{
   notice('');dlg.close();
  }catch(e){notice(e.message);console.error(e)}finally{lock(false)}
 };
-display();dlg.showModal();
+refresh();dlg.showModal();
 })();

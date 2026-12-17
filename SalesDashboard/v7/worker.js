@@ -29,9 +29,15 @@ async function reference(file){
  let data;
  if(file)data=await file.arrayBuffer();
  else{
-  const res=await fetch('../../namematching.xlsx');
-  if(!res.ok)throw Error('Could not load SKU mapping. Choose a mapping file.');
-  data=await res.arrayBuffer();
+  for(const url of ['https://raw.githubusercontent.com/CYLQAQA/newcolours/main/namematching.xlsx','../../namematching.xlsx']){
+   try{
+    const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+    if(!res.ok)continue;
+    const bytes=await res.arrayBuffer();
+    if(new Uint8Array(bytes)[0]===80){data=bytes;break}
+   }catch{}
+  }
+  if(!data)throw Error('GitHub mapping unavailable. Refresh mapping or choose a custom workbook.');
  }
  const book=XLSX.read(data,{dense:true,type:'array'});
  const lines=XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]],{header:1,defval:''});
@@ -84,7 +90,7 @@ async function run({files,dedup,snapshots,mapping}){
  postMessage({progress:'Checking overlapping orders'});
  const {out:rows,audit:conflicts}=csv?reconcile(sources,snapshots):{out:sources[0].rows,audit:[]};
  postMessage({progress:'Matching SKUs'});
- const ref=await reference(mapping),skuMap=Object.create(null),missing=[];
+ const ref=mapping?await reference(mapping):await github(),skuMap=Object.create(null),missing=[];
  for(const r of rows){
   const [base,grade]=splitSkuGrade(r.SKU),key=norm(base),match=ref.get(key);
   if(match)skuMap[base]=match;
@@ -99,4 +105,17 @@ async function run({files,dedup,snapshots,mapping}){
  if(csv)rows.sort((a,b)=>a.CreatedAt.localeCompare(b.CreatedAt)||String(a.ID).localeCompare(String(b.ID)));
  postMessage({rows,counts,total,skuMap,duplicates,conflicts,missing,headers,original});
 }
-self.onmessage=e=>run(e.data).catch(err=>postMessage({error:err.message}));
+let pending;
+function github(){
+ if(!pending)pending=reference().then(map=>{
+  let count=0;
+  for(const entry of map.values())if(entry)count++;
+  postMessage({referenceCount:count});
+  return map;
+ }).catch(err=>{pending=null;postMessage({referenceError:err.message});throw err});
+ return pending;
+}
+self.onmessage=e=>{
+ if(e.data.preload){github().catch(()=>{});return}
+ run(e.data).catch(err=>postMessage({error:err.message}));
+};
