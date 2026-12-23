@@ -259,7 +259,7 @@
             <select id="defaultRegion" class="select"><option value=""></option></select>
           </div>
           <div class="field">
-            <span class="field-label">Model Grade Column</span>
+            <span class="field-label">Model Grade Column (also recognizes Item)</span>
             <select id="modelCol" class="select"></select>
           </div>
           <div class="field">
@@ -288,7 +288,7 @@
           <label class="check"><input id="reserveOriginal" type="checkbox" /><span>Reserve original request columns in output</span></label>
           <label class="check"><input id="jpy" type="checkbox" /><span>Japanese yen</span></label>
           <label class="check"><input id="dropNoCloadCheckbox" type="checkbox" /><span>Drop rows with no C+Load</span></label>
-          <label class="check"><input id="splitByRegionCheckbox" type="checkbox" /><span>Split by region (one tab per region)</span></label>
+          <label class="check"><input id="splitByRegionCheckbox" type="checkbox" /><span>Split by Region (All Regions plus one tab per region)</span></label>
           <label class="check" style="flex-direction:column;align-items:flex-start;gap:6px">
             <span style="display:flex;gap:8px;align-items:flex-start">
               <input id="foreignFxCheckbox" type="checkbox" /><span>Foreign FX</span>
@@ -331,7 +331,7 @@
 </div>
 
 <script src="assets/js/aggregator.js"></script>
-<script src="assets/js/generator.js"></script>
+<script src="assets/js/generator.js?v=region-item"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/ui.js"></script>
 </body>

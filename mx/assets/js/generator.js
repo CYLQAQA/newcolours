@@ -158,6 +158,7 @@
       else if (!d.qty && ['qty','quantity','qty.'].includes(lc)) d.qty = col;
       else if (!d.offer && ['offer','usd offer','offer usd','price'].includes(lc)) d.offer = col;
     }
+    if (!d.model) d.model = table.headers.find(col => col.trim().toLowerCase() === 'item') || null;
     return d;
   }
   function getRegionInfo(summary, region, key) { const rmap = summary.get(normalizeRegion(region)); return rmap ? (rmap.get(key) || rmap.get(normKey(key)) || null) : null; }
@@ -321,18 +322,18 @@
     if (!records.length) throw new Error('No request rows to export.');
     const ordered = records.filter(r=>!isMissing(r['C+Load'])).concat(records.filter(r=>isMissing(r['C+Load'])));
     const wb=new ExcelJS.Workbook(); wb.creator='Margin Sheet Generator HTML'; wb.calcProperties.fullCalcOnLoad=true; wb.calcProperties.forceFullCalc=true; wb.calcProperties.calcMode='auto';
-    buildMarginSheet(wb, 'Margin', ordered, compareRegions, offerFx);
+    const split = $('splitByRegionCheckbox').checked;
+    buildMarginSheet(wb, split ? 'All Regions' : 'Margin', ordered, compareRegions, offerFx);
 
     // Optional: split by region — one extra tab per region with only that region's rows.
-    const splitEl = $('splitByRegionCheckbox');
-    if (splitEl && splitEl.checked) {
+    if (split) {
       const regions=[]; for(const rec of ordered) if(!regions.includes(rec.Region)) regions.push(rec.Region);
       for (const reg of regions) {
         const rows = ordered.filter(r=>r.Region===reg);
         if (!rows.length) continue;
         // ExcelJS sheet names: max 31 chars, no []:*?/\
         const safe = String(reg).replace(/[[\]:*?/\\]/g,'-').slice(0,31) || 'Region';
-        let name=safe, n=2; while (wb.worksheets.some(s=>s.name===name)) name=`${safe.slice(0,28)}_${n++}`;
+        let name=safe.toLowerCase()==='history' ? 'HISTORY_1' : safe, n=2; while (wb.worksheets.some(s=>s.name.toLowerCase()===name.toLowerCase())) name=`${safe.slice(0,28)}_${n++}`;
         buildMarginSheet(wb, name, rows, compareRegions, offerFx);
       }
     }
