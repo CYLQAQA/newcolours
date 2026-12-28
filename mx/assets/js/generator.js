@@ -180,7 +180,8 @@
     const out=[];
     const dropped=[];
     for (const row of state.req.rows) {
-      const region = regionCol ? normalizeRegion(row[regionCol]) : defaultRegion; if (!region) throw new Error('No region found in one or more request rows.');
+      const region = regionCol ? normalizeRegion(row[regionCol]) : defaultRegion;
+      if (!region) continue;
       const mgStr = tidySpaces(collapseUnicodeDashes(row[modelCol])); const [baseModel, gradeSuffix] = splitModelGrade(mgStr); const canonicalBase = canonicalizeBaseModel(baseModel,state.refMap); const canonicalKey = canonicalBase + (gradeSuffix ? '-' + gradeSuffix : '');
       const priceLock = getPriceLockPrice(state.priceLockMap,canonicalBase); const info = getRegionInfo(state.summaryByRegion,region,canonicalKey); const cur=buildRegionMetrics(info); const compareData={};
       for (const cr of compareRegions) { if (cr===region) continue; const ci=getRegionInfo(state.summaryByRegion,cr,canonicalKey); const cm=buildRegionMetrics(ci); compareData[cr]={aspUSD:cm.aspUSD,lastSoldDay:cm.lastSoldDay,lookupFound:!!ci}; }
