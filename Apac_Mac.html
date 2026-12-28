@@ -40,7 +40,7 @@
     .subtitle { margin: 0; color: var(--muted); line-height: 1.45; }
     .grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr);
       gap: 18px;
       margin-top: 18px;
     }
@@ -131,46 +131,40 @@
     @media (max-width: 820px) {
       .grid { grid-template-columns: 1fr; }
     }
-  </style>
+  [hidden]{display:none!important} select{display:block;width:100%;margin-top:6px;padding:10px;background:white;border:1px solid #cbd5e1;border-radius:9px;font:inherit;color:#163746} .card,label{min-width:0} .scroll{overflow:auto;margin-top:16px} #rules,#mapping,#grades{margin-top:20px} .scroll tr:first-child{font-weight:bold;background:#edf6f1} .scroll td{white-space:nowrap} #results button,#resetMap,#clearPricelockBtn{padding:9px 13px} #checks label{cursor:pointer} #checks input{accent-color:#166534} </style><script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 </head>
 <body>
   <div class="wrap">
     <section class="hero">
       <h1>APAC Mac Inventory Tool</h1>
-      <p class="subtitle">Upload a stock list and product mapping file. The tool outputs the formatted Excel workbook with Working, Damaged, and CPO NB tabs.</p>
-      <div class="actions">
-        <span class="pill">Regions: HK, JP, AU, CA, DUB</span>
-        <span class="pill">Qty &gt; 0 only</span>
-        <span class="pill">No FX tab</span>
-        <span class="pill">Output starts at B8</span>
-      </div>
-    </section>
-
-    <div class="grid">
-      <section class="card">
-        <h2>1. Upload files</h2>
-        <label for="stockFile">Stock list file</label>
-        <input id="stockFile" type="file" accept=".xlsx,.xls,.csv" />
-        <p class="hint">Required columns: Category, location_code, SKU, Colour, qty_available, floor_price, currency.</p>
-        <br />
-        <label for="productFile">Product mapping file</label>
-        <input id="productFile" type="file" accept=".xlsx,.xls,.csv" />
-        <p class="hint">Required columns: sku, pricing_sku, en_name.</p>
-        <br />
-        <label for="pricelockFile">Price-lock exclusion file (optional)</label>
-        <input id="pricelockFile" type="file" accept=".xlsx,.xls,.csv" />
-        <p class="hint">Upload the V2 price-lock file to exclude C/Z/W stock matching its SKU and Location (region). Matches include every RAM and keyboard variant. Leave empty to generate the list without price-lock exclusions.</p>
-        <div class="actions">
-          <button id="clearPricelockBtn" type="button">Remove price-lock file</button>
-        </div>
-        <div class="actions">
-          <button id="processBtn">Process and Download Excel</button>
-          <button id="clearBtn" type="button">Clear Log</button>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Current rules</h2>
+      <p class="subtitle">HK · JP · AU · CA · DUB &nbsp; / &nbsp; Files are processed in your browser.</p>
+<div class="actions"><label>Workflow <select id="mode"><option value="standard">Standard available to sell</option><option value="allocation">Price lock customer allocation</option></select></label></div></section>
+<div class="grid" id="inputs">
+<section class="card">
+<h2>1. Inventory</h2>
+<label for="stockFile">Stock list</label><input id="stockFile" type="file" accept=".xlsx,.xls,.csv">
+<p class="hint">Laptops and Computers with positive available quantity. Use the original stock export.</p>
+<label for="productFile">Product mapping override (optional)</label>
+<input id="productFile" type="file" accept=".xlsx,.xls,.csv">
+<p id="mapStatus" class="hint">Using built-in Macname mapping. Upload sku, pricing_sku and en_name to replace it for this session.</p>
+<button type="button" id="resetMap" hidden>Use built-in mapping</button>
+</section>
+<section class="card">
+<h2 id="lockTitle">2. Price-lock exclusions (optional)</h2>
+<input aria-label="Price lock" id="pricelockFile" type="file" accept=".xlsx,.xls,.csv">
+<p id="instructions" class="hint"></p>
+<button id="clearPricelockBtn" hidden>Remove price-lock file</button>
+<div id="mapping" hidden>
+<label>Worksheet<select id="sheet"></select></label>
+<div class="grid" id="fields"></div>
+<div class="scroll" id="sample"></div></div>
+<div id="grades" hidden><h3>Eligible grades</h3><div class="actions" id="checks"></div>
+<p class="hint">Pool RAM and keyboard variants. Each grade gets a separate line at the imported USD price.</p></div>
+</section></div>
+<div class="actions"><button id="processBtn">Process and Download Excel</button><button id="clearBtn">Clear log</button></div>
+<section class="card scroll" id="results" hidden></section>
+<section class="card" id="rules">
+<h2>Current rules</h2>
         <table class="small-table">
           <tr><td>Categories kept</td><td>Laptops, Computers</td></tr>
           <tr><td>Regions kept</td><td>HK, JP, AU, CA, DUB</td></tr>
@@ -182,7 +176,6 @@
           <tr><td>Output tabs</td><td>Working, Damaged, CPO NB</td></tr>
         </table>
       </section>
-    </div>
 
     <section class="card" style="margin-top:18px;">
       <h2>Log</h2>
@@ -405,7 +398,7 @@ function readFileAsArrayBuffer(file) {
 
 async function readWorkbookRows(file) {
   const data = await readFileAsArrayBuffer(file);
-  const workbook = XLSX.read(data, { type: 'array', cellDates: false });
+  const workbook = XLSX.read(data, { type: 'array', cellDates: false, dense: true });
   const firstSheetName = workbook.SheetNames[0];
   const worksheet = workbook.Sheets[firstSheetName];
   const rows = XLSX.utils.sheet_to_json(worksheet, { defval: '', raw: false, blankrows: false });
@@ -726,8 +719,8 @@ async function processFiles() {
   const productFile = document.getElementById('productFile').files[0];
   const pricelockFile = document.getElementById('pricelockFile').files[0];
 
-  if (!stockFile || !productFile) {
-    alert('Please upload both the stock list file and product mapping file.');
+  if (!stockFile) {
+    alert('Please upload a stock list.');
     return;
   }
 
@@ -744,14 +737,19 @@ async function processFiles() {
     const stockRows = await readWorkbookRows(stockFile);
     log(`Stock rows loaded: ${stockRows.length}`);
 
-    log(`Reading product file: ${productFile.name}`);
-    const productRows = await readWorkbookRows(productFile);
+    log(productFile ? productFile.name : "Loading built-in Macname mapping…");
+    const productRows = await products(productFile);
+    if(allocation()){
+      const grades=new Set([...document.querySelectorAll('#checks input:checked')].map(b=>b.value));
+      display(allocate(stockRows,productRows,mappedRows(),grades));
+      return;
+    }
     log(`Product rows loaded: ${productRows.length}`);
 
     let pricelockRows = null;
     if (pricelockFile) {
       log(`Reading optional price-lock file: ${pricelockFile.name}`);
-      pricelockRows = await readWorkbookRows(pricelockFile);
+      pricelockRows = mappedRows().filter(r=>upper(r[3])).map(r=>({SKU:r[0],Location:r[3]}));
       log(`Price-lock rows loaded: ${pricelockRows.length}`);
     } else {
       log('No price-lock file supplied; price-lock exclusion is off.');
@@ -804,13 +802,219 @@ async function processFiles() {
   }
 }
 
-processBtn.addEventListener('click', processFiles);
-clearBtn.addEventListener('click', clearLog);
-document.getElementById('clearPricelockBtn').addEventListener('click', () => {
-  document.getElementById('pricelockFile').value = '';
-  log('Price-lock file removed; the next generation will not apply price-lock exclusions.');
-});
-</script>
-</body>
-</html>
+const el=id=>document.getElementById(id);
+const allocation=()=>el('mode').value==='allocation';
+const upper=v=>String(v??'').trim().toUpperCase();
+const fields=['Short SKU','Price','Customer','Region'];
+const aliases=[['shortsku','pricingsku','sku'],['finalprice','price','unitprice'],['customer','customername','buyer'],['region','location','locationcode']];
+let cached, lockBook, matrix=[], generation=0;
+async function products(file){
+  if(file) return readWorkbookRows(file);
+  if(!cached){
+    const response=await fetch('macname-v1.gz.b64');
+    if(!response.ok) throw Error('Built-in mapping unavailable. Upload a product mapping file.');
+    const bytes=Uint8Array.from(atob(await response.text()),c=>c.charCodeAt(0));
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    cached=(await new Response(stream).json()).map(([sku,pricing_sku,en_name])=>({sku,pricing_sku,en_name}));
+  }
+  return cached;
+}
+function table(headers,rows){
+  const t=document.createElement('table'); t.className='small-table';
+  for(const row of [headers,...rows]){
+    const tr=t.insertRow();
+    for(const value of row){
+      const cell=tr.insertCell();
+      if(value instanceof Node) cell.append(value);
+      else cell.textContent=value??'';
+    }
+  }
+  return t;
+}
+function invalidate(){
+  el('results').replaceChildren(); el('results').hidden=true;
+}
+function showMode(){
+  invalidate();
+  const a=allocation();
+  el('rules').hidden=a;
+  el('grades').hidden=!a;
+  el('lockTitle').textContent=a?'2. Customer price lock':'2. Price-lock exclusions (optional)';
+  el('instructions').textContent=a?'Map four columns below. Blank regions and invalid rows are skipped. Conflicting assignments are held for review.':'Optional SKU and Location exclusions apply to C, Z and W across all RAM and keyboard variants. Check these grades before combining exports.';
+  processBtn.textContent=a?'Preview allocations':'Process and Download Excel';
+  fields.forEach((_,i)=>el('f'+i).parentElement.hidden=!a&&(i===1||i===2));
+  preview();
+}
+function indices(){return fields.map((_,i)=>el('f'+i).value)}
+function preview(){
+  const ids=indices(), visible=allocation()?[0,1,2,3]:[0,3];
+  el('sample').replaceChildren(table(visible.map(i=>fields[i]),matrix.slice(1,4).map(row=>visible.map(i=>row[ids[i]]))));
+}
+function selectSheet(){
+  matrix=XLSX.utils.sheet_to_json(lockBook.Sheets[el('sheet').value],{header:1,defval:'',blankrows:false});
+  const names=matrix[0]||[], keys=names.map(x=>upper(x).toLowerCase().replace(/[^a-z0-9]/g,''));
+  fields.forEach((_,i)=>{
+    const select=el('f'+i);
+    select.replaceChildren(new Option('Choose column',''));
+    names.forEach((name,j)=>{if(name!=='') select.add(new Option(name,j))});
+    const index=aliases[i].map(k=>keys.indexOf(k)).find(j=>j>=0);
+    select.value=index??'';
+  });
+  preview();
+}
+async function loadLock(){
+  const id=++generation, file=el('pricelockFile').files[0];
+  lockBook=null; matrix=[]; invalidate(); el('mapping').hidden=true;
+  el('clearPricelockBtn').hidden=!file; processBtn.disabled=!!file;
+  if(!file)return;
+  try{
+    const data=await file.arrayBuffer();
+    if(id!==generation)return;
+    lockBook=XLSX.read(data,{type:'array'});
+    el('sheet').replaceChildren(...lockBook.SheetNames.map(n=>new Option(n,n)));
+    selectSheet(); el('mapping').hidden=false;
+  }catch(e){log('Cannot read price lock: '+e.message,true)}
+  finally{if(id===generation)processBtn.disabled=false}
+}
+function mappedRows(){
+  const ids=indices(), required=allocation()?ids:[ids[0],ids[3]];
+  if(matrix.length<2||required.includes('')||new Set(required).size!==required.length) throw Error('Choose a populated worksheet and a different column for each field.');
+  return matrix.slice(1).map(row=>ids.map(i=>row[i]));
+}
+function allocate(stock,product,locks,grades){
+  requireColumns(stock,['Category','location_code','SKU','qty_available'],'Stock');
+  requireColumns(product,['sku','pricing_sku','en_name'],'Product');
+  if(!grades.size) throw Error('Select at least one grade.');
+  const lookup=buildProductLookup(product), get=makeColumnAccessor(stock);
+  const known=new Set();
+  for(const p of lookup.values()) known.add(upper(p.pricing_sku));
+  const rules=new Map(), groups=new Map(), customers=new Map(), issues=[], remaining=[], matched=[];
+  let duplicates=0;
+  for(const [raw,amount,buyer,region] of locks){
+    const sku=upper(raw), country=upper(region), customer=String(buyer??'').trim();
+    const value=String(amount??'').trim().replace(/^(?:USD\s*)?\$?\s*/i,'');
+    const price=Number(value.replace(/,/g,''));
+    if(!sku||!customer||!TARGET_COUNTRIES.has(country)||!/^\d+(?:,\d{3})*(?:\.\d+)?$/.test(value)||!(price>0&&Number.isFinite(price))){
+      issues.push([sku,country,customer,amount,'Invalid or missing field']); continue;
+    }
+    const key=pricelockKey(sku,country);
+    const entry={sku,country,customer,price};
+    if(!rules.has(key)) rules.set(key,[]);
+    const list=rules.get(key);
+    if(list.some(x=>x.customer===customer&&x.price===price)){duplicates++;continue}
+    list.push(entry);
+    if(!customers.has(customer)) customers.set(customer,[]);
+  }
+  for(const row of stock){
+    const qty=parseNumber(get(row,'qty_available')), country=mapLocationCode(get(row,'location_code'));
+    if(!TARGET_CATEGORIES.has(get(row,'Category'))||!TARGET_COUNTRIES.has(country)||qty<=0)continue;
+    const raw=String(get(row,'SKU')).trim(), grade=getGradeFromSku(raw);
+    const p=lookup.get(upper(stripGradeFromSku(raw))), sku=upper(p?.pricing_sku);
+    const key=pricelockKey(sku,country), list=rules.get(key);
+    const reason=!sku?'Missing product mapping':!grades.has(grade)?'Grade excluded':!list?'No price lock':list.length>1?'Conflict':'';
+    if(reason){remaining.push([raw,sku,country,grade,qty,reason]);continue}
+    const rule=list[0]; rule.used=true;
+    const group=key+'|'+grade;
+    if(!groups.has(group))groups.set(group,[sku,p.en_name,grade,country,0,rule.price,0,rule.customer]);
+    const line=groups.get(group);
+    line[4]+=qty; line[6]=round2(line[4]*rule.price);
+  }
+  for(const list of rules.values())for(const r of list)if(!r.used)
+    issues.push([r.sku,r.country,r.customer,r.price,list.length>1?'Conflicting customer or price':known.has(r.sku)?'No eligible stock':'Short SKU absent from mapping']);
+  for(const line of groups.values()){
+    const customer=line[7];
+    customers.get(customer).push(line.slice(0,7)); matched.push(line);
+  }
+  return {customers,issues,remaining,matched,duplicates};
+}
 
+const columns=['Short SKU','Description','Grade','Region','Available Qty','Unit Price (USD)','Total (USD)'];
+function addSheet(wb,name,headers,rows){
+  const ws=XLSX.utils.aoa_to_sheet([headers,...rows]);
+  ws['!cols']=headers.map(h=>({wch:h==='Description'?65:/SKU|Reason/.test(h)?34:20}));
+  ws['!autofilter']={ref:ws['!ref']};
+  headers.forEach((h,c)=>{
+    ws[excelCol(c+1)+'1'].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{patternType:'solid',fgColor:{rgb:'155E55'}}};
+    if(h.includes('USD'))rows.forEach((_,r)=>{ws[excelCol(c+1)+(r+2)].z='#,##0.00'});
+  });
+  XLSX.utils.book_append_sheet(wb,ws,name);
+}
+function customerBook(rows){
+  const wb=XLSX.utils.book_new();
+  addSheet(wb,'Allocation',columns,rows);
+  return wb;
+}
+function action(title,fn){
+  const b=document.createElement('button'); b.textContent=title;
+  b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){log(e.message,true);alert(e.message)}finally{b.disabled=false}};
+  return b;
+}
+function display(result){
+  const {customers,issues,remaining,matched,duplicates}=result;
+  const panel=el('results'), controls=document.createElement('div');
+  controls.className='actions';
+  const items=[], rows=[];
+  let index=0;
+  for(const [customer,lines] of customers){
+    const box=document.createElement('input');
+    box.type='checkbox';box.disabled=!lines.length;box.checked=!!lines.length;box.setAttribute('aria-label',customer);
+    const name=String(++index).padStart(2,'0')+' - '+customer.replace(/[^\p{L}\p{N} ._-]/gu,'_').slice(0,90)+' - '+yyyymmdd()+'.xlsx';
+    if(lines.length)items.push({box,name,lines});
+    rows.push([box,customer,new Set(lines.map(l=>l[0])).size,lines.reduce((s,l)=>s+l[4],0),
+      lines.reduce((s,l)=>s+l[6],0).toFixed(2),lines.length?action('Excel',()=>XLSX.writeFile(customerBook(lines),name)):'No stock']);
+  }
+  async function zip(all){
+    const chosen=items.filter(i=>all||i.box.checked);
+    if(!chosen.length)throw Error('Select a customer with available stock.');
+    const archive=new JSZip();
+    for(const i of chosen)archive.file(i.name,XLSX.write(customerBook(i.lines),{bookType:'xlsx',type:'array',compression:true}));
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(await archive.generateAsync({type:'blob'}));
+    a.download='APAC Mac Price Lock '+yyyymmdd()+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+  }
+  if(items.length)controls.append(action('Select all',()=>items.forEach(i=>i.box.checked=true)),
+    action('Deselect all',()=>items.forEach(i=>i.box.checked=false)),action('Download selected ZIP',()=>zip(false)),action('Download all ZIP',()=>zip(true)));
+  controls.append(action('Internal summary',()=>{
+    const wb=XLSX.utils.book_new();
+    addSheet(wb,'Matched',[...columns,'Customer'],matched);
+    addSheet(wb,'Exceptions',['Short SKU','Region','Customer','Price','Reason'],issues);
+    addSheet(wb,'Remaining',['Original SKU','Short SKU','Region','Grade','Qty','Reason'],remaining);
+    XLSX.writeFile(wb,'Internal Allocation Summary '+yyyymmdd()+'.xlsx');
+  }));
+  const title=document.createElement('h2');
+  title.textContent=items.length+' customers with stock · '+issues.length+' exceptions · '+duplicates+' duplicates ignored';
+  panel.replaceChildren(title,table(['Select','Customer','SKUs','Qty','USD','Download'],rows),controls);
+  panel.hidden=false;
+  log(title.textContent+'. Internal summary includes all customers and stays outside the ZIP.');
+}
+fields.forEach((name,i)=>{
+  const label=document.createElement('label'),select=document.createElement('select');
+  select.id='f'+i;label.append(name,select);el('fields').append(label);
+});
+for(const grade of Object.keys(GRADE_CONDITION_MAP)){
+  if(GRADE_CONDITION_MAP[grade]==='Non-Sellable')continue;
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.value=grade;box.checked=grade==='W';label.append(box,grade);el('checks').append(label);
+}
+el('mode').onchange=showMode;
+el('inputs').onchange=invalidate;
+el('fields').onchange=preview;
+el('sheet').onchange=selectSheet;
+el('pricelockFile').onchange=loadLock;
+el('clearPricelockBtn').onclick=()=>{el('pricelockFile').value='';loadLock()};
+const initialStatus=el('mapStatus').textContent;
+el('productFile').onchange=()=>{
+  const file=el('productFile').files[0];
+  el('mapStatus').textContent=file?'Using uploaded mapping: '+file.name:initialStatus;
+  el('resetMap').hidden=!file;invalidate();
+};
+el('resetMap').onclick=()=>{el('productFile').value='';el('productFile').onchange()};
+showMode();
+processBtn.onclick=async()=>{
+  invalidate();
+  const controls=document.querySelectorAll('#inputs input,#inputs select,#inputs button,#mode');
+  controls.forEach(c=>c.disabled=true);
+  try{await processFiles()}finally{controls.forEach(c=>c.disabled=false)}
+};
+clearBtn.onclick=clearLog;
+</script></body></html>
