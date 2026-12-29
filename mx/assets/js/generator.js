@@ -115,7 +115,9 @@
         const rmap = byRegion.get(region); let info = rmap.get(keyNorm) || rmap.get(keyExact); if (!info) info = {};
         rmap.set(keyExact, info); rmap.set(keyNorm, info);
         const name = String(col);
-        if (name.startsWith('C+Load')) {
+        if (name.startsWith('Floor Price') || name.startsWith('Floor USD')) {
+          const num=safeFloat(val); if(num!=null) info.floorUSD=num;
+        } else if (name.startsWith('C+Load')) {
           const num = safeFloat(val); if (num != null) info.costUSD = num;
         } else if (name.startsWith('Last ASP')) {
           const mCurr = name.match(/^Last ASP\s*\(([^)]+)\)/); const currencyPart = mCurr ? mCurr[1].trim() : 'USD'; const num = safeFloat(val); if (num == null) continue;
@@ -167,20 +169,17 @@
     let cost=null, aspLocal=null, aspCurrency=null, aspUSD=null, fxRate=null, lastSold=null;
     if (info) { cost=info.costUSD ?? null; aspLocal=info.aspLocal ?? null; aspCurrency=info.aspCurrency ?? null; aspUSD=info.aspUSD ?? null; fxRate=info.fxRate ?? null; lastSold=info.lastSoldDay ?? null; }
     if (aspUSD == null && aspLocal != null) { if ((aspCurrency || 'USD').toUpperCase()==='USD') aspUSD=aspLocal; else if (fxRate) aspUSD=aspLocal*fxRate; }
-    return {costUSD:cost,aspLocal,aspCurrency,aspUSD,fxRate,lastSoldDay:lastSold};
+    return {costUSD:cost,floorUSD:info?.floorUSD ?? null,aspLocal,aspCurrency,aspUSD,fxRate,lastSoldDay:lastSold};
   }
 
   function selectedCompareRegions() { return [...document.querySelectorAll('#regionChoices input[type=checkbox]:checked')].map(x=>x.value); }
   function processRecords() {
-    const regionCol = $('regionCol').value, modelCol=$('modelCol').value, qtyCol=$('qtyCol').value, offerCol=$('offerCol').value, floorPriceCol=$('floorPriceCol').value;
+    const regionCol = $('regionCol').value, modelCol=$('modelCol').value, qtyCol=$('qtyCol').value, offerCol=$('offerCol').value;
     if (!modelCol || !qtyCol || !offerCol) throw new Error('Please select Model Grade, Quantity and Offer columns.');
     const defaultRegion = normalizeRegion($('defaultRegion').value); if (!regionCol && !defaultRegion) throw new Error('Please select a Region column, or choose a Default Region to apply to all rows.');
     const compareRegions = $('compareRegions').checked ? selectedCompareRegions().map(normalizeRegion) : [];
     const offerFx = getOfferFxSetup(); // validates FX rate if checkbox on
     const dropNoCload = $('dropNoCloadCheckbox') && $('dropNoCloadCheckbox').checked;
-    const markupInput = Number($('floorMarkup').value);
-    if ($('includeFloorPrice').checked && !Number.isFinite(markupInput)) throw new Error('Floor Price markup must be a valid number.');
-    const floorMarkup = Number.isFinite(markupInput) ? markupInput : 0;
     const out=[];
     const dropped=[];
     for (const row of state.req.rows) {
@@ -196,14 +195,7 @@
       const rec = {
         OriginalData:original, Region:region, 'Model Grade':mgStr, Grade:gradeSuffix,
         qty:row[qtyCol], Offer:offerOut,
-        'Floor Price': (() => {
-          const fromFile = floorPriceCol ? safeFloat(row[floorPriceCol]) : null;
-          // Explicit source values (including zero) take precedence over fallback.
-          if (fromFile != null) return fromFile;
-          if (isMissing(cur.costUSD)) return '';
-          const cost = Number(cur.costUSD);
-          return Number.isFinite(cost) ? Math.round(cost * (1 + floorMarkup / 100) * 100) / 100 : '';
-        })(),
+        'Floor Price':cur.floorUSD ?? '',
         'C+Load':cur.costUSD ?? '', 'ASP Local':cur.aspLocal ?? '', 'ASP Local Currency':cur.aspCurrency ?? '',
         'ASP USD':cur.aspUSD ?? '', 'FX Rate':cur.fxRate, 'Last Sold Day':cur.lastSoldDay ?? '',
         'Price Lock':priceLock ?? '', 'Price Lock Lookup Found':priceLock != null,
@@ -415,6 +407,7 @@
         const exact=tidySpaces(collapseUnicodeDashes(rec.originalKey || storedKey));
         const info={
           costUSD:rec.costUSD ?? null,
+          floorUSD:rec.floorUSD ?? null,
           aspLocal:rec.aspLocal ?? null,
           aspCurrency:rec.aspCurrency ?? null,
           aspUSD:rec.aspUSD ?? null,
@@ -497,7 +490,6 @@
     fillSelect($('modelCol'),cols,det.model||'');
     fillSelect($('qtyCol'),cols,det.qty||'');
     fillSelect($('offerCol'),cols,det.offer||'');
-    fillSelect($('floorPriceCol'),cols,det.floorPrice||'',true);
     fillSelect($('defaultRegion'),regions,regions.length===1?regions[0]:'',true);
     renderPreview(reqT);
     renderRegions(regions);
