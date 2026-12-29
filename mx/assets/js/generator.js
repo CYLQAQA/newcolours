@@ -221,7 +221,7 @@
   // Builds one "Margin"-style worksheet (headers, rows, totals, per-region summary, formatting).
   function buildMarginSheet(wb, sheetName, ordered, compareRegions, offerFx) {
     const includeLast=$('compareLastSold').checked, reserve=$('reserveOriginal').checked, includePL=state.priceLockMap.size>0;
-    const includeFloor=$('includeFloorPrice').checked, hideCload=$('hideCload').checked, hideOffer=$('hideOffer').checked;
+    const includeFloor=$('includeFloorPrice').checked, hideCload=$('hideCload').checked, hideOffer=$('hideOffer').checked , hideCalculations=$('hideCalculations').checked;
     const offerHeader = (offerFx && offerFx.header) || 'Offer';
     let gen=['Region','Model Grade','Grade','qty',offerHeader,'C+Load','Margin','Total Offer','Total Margin','GP%','','Last ASP','Last ASP(USD)','Dif','Last Sold Day'];
     if (includeFloor) gen.push('Floor Price');
@@ -323,6 +323,16 @@
     if(hideOffer) {
       ws.getColumn(gi[offerHeader]).hidden=true;
       if(reserve && state.req.headers.includes($('offerCol').value)) ws.getColumn(state.req.headers.indexOf($('offerCol').value)+1).hidden=true;
+    }
+    if(hideCalculations) {
+      // Keep formulas available for internal use but hide computed margin and difference fields.
+      for (const key of ['Margin','Total Offer','Total Margin','GP%','Dif','Price Lock Dif']) {
+        if (gi[key]) ws.getColumn(gi[key]).hidden=true;
+      }
+      for (const reg of compareRegions) {
+        const idx=gi[`Dif - ${reg}`];
+        if(idx) ws.getColumn(idx).hidden=true;
+      }
     }
     ws.views=[{state:'frozen',ySplit:1}];
     return ws;
