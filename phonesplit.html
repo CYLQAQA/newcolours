@@ -73,7 +73,7 @@
             <br><strong>Other tabs:</strong> Unchanged — smartphones only, original <code>Model Capacity-Grade</code> names. Name matching is not applied.
             <br><strong>🔤 Naming file:</strong> Auto-loads <code>namematching.xlsx</code> from the same folder when hosted. Processing waits for that file. Fallback: pick it manually.
             <br><strong>🇨🇦 CA / 🧹 Filtered button:</strong> Unchanged. The orange button still only removes US/HK iPhone 14 Pro Max E Sim qty and all US/HK iPhone 12 Pro Max rows.
-            <br><strong>Floor pricing:</strong> The new pricing workbook uses <code>Model</code> + <code>US (USD)</code> for W grade in every region. Other grades and unmatched models keep inventory prices. The old floor-price format is also supported.
+            <br><strong>Floor pricing:</strong> The new pricing workbook uses <code>Model</code> + <code>ROW (USD)</code> for W grade in every region. Other grades and unmatched models keep inventory prices. The old floor-price format is also supported.
         </div>
 
         <div class="file-section">
@@ -806,13 +806,13 @@
                 String(col).trim().toLowerCase() === alias
             )).find(Boolean);
             const newModelCol = findColumn(['model']);
-            const newPriceCol = findColumn(['us (usd)']);
+            const newPriceCol = findColumn(['row (usd)']);
             const isPricingUpdate = !!(newModelCol && newPriceCol);
             const modelCol = isPricingUpdate ? newModelCol : findColumn(['model grade', 'modelgrade']);
             const gradeCol = findColumn(['grade']);
             const priceCol = isPricingUpdate ? newPriceCol : findColumn(['>500', '500', 'price']);
             if (!modelCol || !priceCol || (!isPricingUpdate && !gradeCol)) {
-                throw new Error('Unrecognised floor pricing format. Expected Model + US (USD), or Model Grade + Grade + >500 / 500 / price.');
+                throw new Error('Unrecognised floor pricing format. Expected Model + ROW (USD), or Model Grade + Grade + >500 / 500 / price.');
             }
 
             const entries = new Map();
