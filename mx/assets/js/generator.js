@@ -150,13 +150,14 @@
 
   function getPriceLockPrice(map, canonicalBase) { if (!map || !canonicalBase) return null; return map.has(canonicalBase) ? map.get(canonicalBase) : (map.has(normKey(canonicalBase)) ? map.get(normKey(canonicalBase)) : null); }
   function detectRequestColumns(table) {
-    const d = {region:null, model:null, qty:null, offer:null};
+    const d = {region:null, model:null, qty:null, offer:null, floorPrice:null};
     for (const col of table.headers) {
       const lc = col.trim().toLowerCase();
       if (!d.region && ['region','warehouse','warehouse code'].includes(lc)) d.region = col;
       else if (!d.model && ['model grade','model_grade','modelgrade','model','name','product'].includes(lc)) d.model = col;
       else if (!d.qty && ['qty','quantity','qty.'].includes(lc)) d.qty = col;
       else if (!d.offer && ['offer','usd offer','offer usd','price'].includes(lc)) d.offer = col;
+      else if (!d.floorPrice && ['floor price','floorprice','floor_price','minimum price','min price'].includes(lc)) d.floorPrice = col;
     }
     if (!d.model) d.model = table.headers.find(col => col.trim().toLowerCase() === 'item') || null;
     return d;
@@ -171,7 +172,7 @@
 
   function selectedCompareRegions() { return [...document.querySelectorAll('#regionChoices input[type=checkbox]:checked')].map(x=>x.value); }
   function processRecords() {
-    const regionCol = $('regionCol').value, modelCol=$('modelCol').value, qtyCol=$('qtyCol').value, offerCol=$('offerCol').value;
+    const regionCol = $('regionCol').value, modelCol=$('modelCol').value, qtyCol=$('qtyCol').value, offerCol=$('offerCol').value, floorPriceCol=$('floorPriceCol').value;
     if (!modelCol || !qtyCol || !offerCol) throw new Error('Please select Model Grade, Quantity and Offer columns.');
     const defaultRegion = normalizeRegion($('defaultRegion').value); if (!regionCol && !defaultRegion) throw new Error('Please select a Region column, or choose a Default Region to apply to all rows.');
     const compareRegions = $('compareRegions').checked ? selectedCompareRegions().map(normalizeRegion) : [];
@@ -191,7 +192,7 @@
       const noCload = isMissing(cur.costUSD);
       const rec = {
         OriginalData:original, Region:region, 'Model Grade':mgStr, Grade:gradeSuffix,
-        qty:row[qtyCol], Offer:offerOut,
+        qty:row[qtyCol], Offer:offerOut, 'Floor Price': floorPriceCol ? (safeFloat(row[floorPriceCol]) ?? '') : '',
         'C+Load':cur.costUSD ?? '', 'ASP Local':cur.aspLocal ?? '', 'ASP Local Currency':cur.aspCurrency ?? '',
         'ASP USD':cur.aspUSD ?? '', 'FX Rate':cur.fxRate, 'Last Sold Day':cur.lastSoldDay ?? '',
         'Price Lock':priceLock ?? '', 'Price Lock Lookup Found':priceLock != null,
@@ -220,8 +221,10 @@
   // Builds one "Margin"-style worksheet (headers, rows, totals, per-region summary, formatting).
   function buildMarginSheet(wb, sheetName, ordered, compareRegions, offerFx) {
     const includeLast=$('compareLastSold').checked, reserve=$('reserveOriginal').checked, includePL=state.priceLockMap.size>0;
+    const includeFloor=$('includeFloorPrice').checked, hideCload=$('hideCload').checked, hideOffer=$('hideOffer').checked;
     const offerHeader = (offerFx && offerFx.header) || 'Offer';
     let gen=['Region','Model Grade','Grade','qty',offerHeader,'C+Load','Margin','Total Offer','Total Margin','GP%','','Last ASP','Last ASP(USD)','Dif','Last Sold Day'];
+    if (includeFloor) gen.push('Floor Price');
     if (includePL) gen.push('Price Lock','Price Lock Dif');
     for (const reg of compareRegions) { gen.push(`Last ASP(USD) - ${reg}`,`Dif - ${reg}`); if(includeLast) gen.push(`Last Sold Day - ${reg}`); }
     const headers = reserve ? [...state.req.headers,'',...gen] : [...gen];
@@ -235,6 +238,7 @@
     for (const rec of ordered) {
       if (reserve) state.req.headers.forEach((c,i)=>ws.getCell(r,i+1).value=excelValue(rec.OriginalData[c]));
       ws.getCell(r,gi.Region).value=rec.Region; ws.getCell(r,gi['Model Grade']).value=rec['Model Grade']; ws.getCell(r,gi.Grade).value=rec.Grade; ws.getCell(r,gi.qty).value=excelValue(rec.qty); ws.getCell(r,gi[offerHeader]).value=excelValue(rec.Offer); ws.getCell(r,gi['C+Load']).value=excelValue(rec['C+Load']);
+      if(includeFloor){ws.getCell(r,gi['Floor Price']).value=excelValue(rec['Floor Price']);ws.getCell(r,gi['Floor Price']).numFmt=currency;}
 
       // Pre-compute formula results so cached values are visible in Excel/Sheets/Numbers previews.
       const offerV = isMissing(rec.Offer) ? null : Number(rec.Offer);
@@ -308,12 +312,18 @@
       ws.getCell(sr,gi['Total Offer']).numFmt=currency; ws.getCell(sr,gi['Total Margin']).numFmt=currency; ws.getCell(sr,gi['GP%']).numFmt=percent; sr++;
     }
     const summaryEnd=sr-1;
-    const widths={'Region':15,'Model Grade':40,'Grade':6,'qty':12,'C+Load':15,'Margin':15,'Total Offer':18,'Total Margin':18,'GP%':10,'Last ASP':18,'Last ASP(USD)':18,'Dif':15,'Last Sold Day':14,'Price Lock':15,'Price Lock Dif':15};
+    const widths={'Region':15,'Model Grade':40,'Grade':6,'qty':12,'C+Load':15,'Margin':15,'Total Offer':18,'Total Margin':18,'GP%':10,'Last ASP':18,'Last ASP(USD)':18,'Dif':15,'Last Sold Day':14,'Price Lock':15,'Price Lock Dif':15,'Floor Price':16};
     widths[offerHeader]=offerHeader.startsWith('Offer(Fx:') ? 22 : 15;
     if(reserve) state.req.headers.forEach((h,i)=>ws.getColumn(i+1).width=Math.min(Math.max(String(h).length+2,12),35));
     for(const [h,w] of Object.entries(widths)) if(gi[h]) ws.getColumn(gi[h]).width=w;
     for(const reg of compareRegions){ws.getColumn(gi[`Last ASP(USD) - ${reg}`]).width=18;ws.getColumn(gi[`Dif - ${reg}`]).width=15;if(includeLast)ws.getColumn(gi[`Last Sold Day - ${reg}`]).width=16;}
     const maxCol=ws.columnCount; for(let rr=1;rr<=totalRow;rr++) for(let cc=1;cc<=maxCol;cc++) applyBorder(ws.getCell(rr,cc)); for(let rr=ss;rr<=summaryEnd;rr++) [gi.Region,gi['Total Offer'],gi['Total Margin'],gi['GP%']].forEach(cc=>applyBorder(ws.getCell(rr,cc)));
+    // Keep calculation references intact while allowing cleaner on-screen exports.
+    if(hideCload) ws.getColumn(gi['C+Load']).hidden=true;
+    if(hideOffer) {
+      ws.getColumn(gi[offerHeader]).hidden=true;
+      if(reserve && state.req.headers.includes($('offerCol').value)) ws.getColumn(state.req.headers.indexOf($('offerCol').value)+1).hidden=true;
+    }
     ws.views=[{state:'frozen',ySplit:1}];
     return ws;
   }
@@ -466,6 +476,7 @@
     fillSelect($('modelCol'),cols,det.model||'');
     fillSelect($('qtyCol'),cols,det.qty||'');
     fillSelect($('offerCol'),cols,det.offer||'');
+    fillSelect($('floorPriceCol'),cols,det.floorPrice||'',true);
     fillSelect($('defaultRegion'),regions,regions.length===1?regions[0]:'',true);
     renderPreview(reqT);
     renderRegions(regions);
