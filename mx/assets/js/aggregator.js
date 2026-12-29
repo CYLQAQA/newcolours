@@ -955,7 +955,6 @@
             });
             let aspIdx2 = headerMap['Last 4w Gross ASP USD']!==undefined ? headerMap['Last 4w Gross ASP USD'] : -1;
             const floorIdx2=headers.findIndex(h=>/^floor\s*(usd|price)(?:\s*[-(]?usd\)?)?$/i.test(h.trim()));
-            const floorIdx2=headers.findIndex(h=>/^floor\s*(usd|price)(?:\s*[-(]?usd\)?)?$/i.test(h.trim()));
 
             if(modelCapIdx<0 || gradeIdx<0 || countryTypeIdx<0){
               return;
@@ -988,7 +987,6 @@
               const cost =toNumber(costIdx2>=0 ? rvals[costIdx2] : undefined);
               const asp  =toNumber(aspIdx2>=0  ? rvals[aspIdx2]  : undefined);
               const floor=toNumber(floorIdx2>=0 ? rvals[floorIdx2] : undefined);
-              const floor=toNumber(floorIdx2>=0 ? rvals[floorIdx2] : undefined);
 
               if(!aggregatorByRegion[regionKey]) aggregatorByRegion[regionKey]={};
               const regionAgg=aggregatorByRegion[regionKey];
@@ -1001,12 +999,10 @@
                 ag.totalAvail += avail;
                 if(!isNaN(cost)){ ag.costSum += avail*cost; ag.costAvailSum += avail; }
                 if(!isNaN(floor)){ ag.floorSum += avail*floor; ag.floorAvailSum += avail; }
-                if(!isNaN(floor)){ ag.floorSum += avail*floor; ag.floorAvailSum += avail; }
               }
               if(!isNaN(cost)){
                 if(ag.costMax===undefined || cost>ag.costMax) ag.costMax=cost;
               }
-              if(!isNaN(floor) && (ag.floorMax===undefined || floor>ag.floorMax)) ag.floorMax=floor;
               if(!isNaN(floor) && (ag.floorMax===undefined || floor>ag.floorMax)) ag.floorMax=floor;
               if(!isNaN(asp)){
                 if(aspAggMethod==='avg'){ ag.aspSumRaw += asp; ag.aspCount += 1; }
@@ -1058,6 +1054,7 @@
               if(costIdx2<0 && /net\s*cpu\s*\+\s*load/i.test(lower)) costIdx2=i;
             });
             let aspIdx2 = headerMap['Last 4w Gross ASP USD']!==undefined ? headerMap['Last 4w Gross ASP USD'] : -1;
+            const floorIdx2=headers.findIndex(h=>/^floor\s*(usd|price)(?:\s*[-(]?usd\)?)?$/i.test(h.trim()));
 
             const aggregator={};
             dataRows.forEach(rvals=>{
@@ -1077,6 +1074,7 @@
               const avail=toNumber(availIdx>=0 ? rvals[availIdx] : undefined);
               const cost =toNumber(costIdx2>=0 ? rvals[costIdx2] : undefined);
               const asp  =toNumber(aspIdx2>=0  ? rvals[aspIdx2]  : undefined);
+              const floor=toNumber(floorIdx2>=0 ? rvals[floorIdx2] : undefined);
 
               if(!aggregator[key]) aggregator[key]={ costSum:0,costAvailSum:0,totalAvail:0,costMax:undefined,floorSum:0,floorAvailSum:0,floorMax:undefined,aspMax:undefined,aspSumRaw:0,aspCount:0,canonicalName,sourcePricingSkus };
               const ag=aggregator[key];
@@ -1085,10 +1083,12 @@
               if(!isNaN(avail) && avail>0){
                 ag.totalAvail += avail;
                 if(!isNaN(cost)){ ag.costSum += avail*cost; ag.costAvailSum += avail; }
+                if(!isNaN(floor)){ ag.floorSum += avail*floor; ag.floorAvailSum += avail; }
               }
               if(!isNaN(cost)){
                 if(ag.costMax===undefined || cost>ag.costMax) ag.costMax=cost;
               }
+              if(!isNaN(floor) && (ag.floorMax===undefined || floor>ag.floorMax)) ag.floorMax=floor;
               if(!isNaN(asp)){
                 if(aspAggMethod==='avg'){ ag.aspSumRaw += asp; ag.aspCount += 1; }
                 else { if(ag.aspMax===undefined || asp>ag.aspMax) ag.aspMax=asp; }
