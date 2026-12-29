@@ -1306,6 +1306,41 @@
       const wb=XLSX.utils.book_new();
       const ws=XLSX.utils.table_to_sheet(table);
       XLSX.utils.book_append_sheet(wb,ws,'Summary');
+
+      // Additional review-friendly vertical layouts, one worksheet per region.
+      // The original combined Summary stays FIRST for existing Step 2 imports.
+      const regionSummary=generatedSummaryByRegion || {};
+      const fxSummary=generatedFxRates || {};
+      Object.keys(regionSummary).sort().forEach(region=>{
+        const entries=Object.entries(regionSummary[region] || {})
+          .filter(([,rec])=>rec && typeof rec==='object')
+          .sort((a,b)=>String(a[1].originalKey||a[0]).localeCompare(String(b[1].originalKey||b[0])));
+        if(!entries.length) return;
+        const ccy=(entries.find(([,rec])=>rec.aspCurrency)?.[1].aspCurrency || 'USD').toUpperCase();
+        const rate=fxSummary[ccy];
+        const columns=['Model/Grade','C+Load(USD)','Floor Price(USD)',`Last ASP(${ccy})`];
+        if(ccy!=='USD') columns.push(`Last ASP(USD FX:${rate || ''})`);
+        columns.push('Last Sold Day');
+        const rows=[columns];
+        for(const [key,rec] of entries) {
+          const line=[rec.originalKey||key,
+            rec.costUSD==null?'':Number(rec.costUSD),
+            rec.floorUSD==null?'':Number(rec.floorUSD),
+            rec.aspLocal==null?'':Number(rec.aspLocal)];
+          if(ccy!=='USD') line.push(rec.aspUSD==null?'':Number(rec.aspUSD));
+          line.push(rec.lastSoldDay==null?'':String(rec.lastSoldDay));
+          rows.push(line);
+        }
+        const regionWs=XLSX.utils.aoa_to_sheet(rows);
+        regionWs['!cols']=columns.map((_,i)=>({wch:i===0?43:21}));
+        regionWs['!autofilter']={ref:regionWs['!ref']};
+        regionWs['!freeze']={xSplit:0,ySplit:1};
+        let name=String(region).replace(/[\\/\[\]:*?]/g,'-').slice(0,31)||'Region';
+        const base=name;let serial=2;
+        while(wb.SheetNames.some(s=>s.toLowerCase()===name.toLowerCase()))
+          name=`${base.slice(0,27)}_${serial++}`;
+        XLSX.utils.book_append_sheet(wb,regionWs,name);
+      });
       if(aliasExpansionLog.length>0){
         const logRows=aliasExpansionLog.map(r=>({
           Action:r.Action||'',
