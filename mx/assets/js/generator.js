@@ -178,6 +178,9 @@
     const compareRegions = $('compareRegions').checked ? selectedCompareRegions().map(normalizeRegion) : [];
     const offerFx = getOfferFxSetup(); // validates FX rate if checkbox on
     const dropNoCload = $('dropNoCloadCheckbox') && $('dropNoCloadCheckbox').checked;
+    const markupInput = Number($('floorMarkup').value);
+    if ($('includeFloorPrice').checked && !Number.isFinite(markupInput)) throw new Error('Floor Price markup must be a valid number.');
+    const floorMarkup = Number.isFinite(markupInput) ? markupInput : 0;
     const out=[];
     const dropped=[];
     for (const row of state.req.rows) {
@@ -192,7 +195,15 @@
       const noCload = isMissing(cur.costUSD);
       const rec = {
         OriginalData:original, Region:region, 'Model Grade':mgStr, Grade:gradeSuffix,
-        qty:row[qtyCol], Offer:offerOut, 'Floor Price': floorPriceCol ? (safeFloat(row[floorPriceCol]) ?? '') : '',
+        qty:row[qtyCol], Offer:offerOut,
+        'Floor Price': (() => {
+          const fromFile = floorPriceCol ? safeFloat(row[floorPriceCol]) : null;
+          // Explicit source values (including zero) take precedence over fallback.
+          if (fromFile != null) return fromFile;
+          if (isMissing(cur.costUSD)) return '';
+          const cost = Number(cur.costUSD);
+          return Number.isFinite(cost) ? Math.round(cost * (1 + floorMarkup / 100) * 100) / 100 : '';
+        })(),
         'C+Load':cur.costUSD ?? '', 'ASP Local':cur.aspLocal ?? '', 'ASP Local Currency':cur.aspCurrency ?? '',
         'ASP USD':cur.aspUSD ?? '', 'FX Rate':cur.fxRate, 'Last Sold Day':cur.lastSoldDay ?? '',
         'Price Lock':priceLock ?? '', 'Price Lock Lookup Found':priceLock != null,
@@ -207,7 +218,7 @@
     }
     if ($('jpy').checked) {
       for (const rec of out) {
-        for (const k of ['C+Load','ASP Local','ASP USD','Price Lock']) { const v=rec[k]; if (!isMissing(v)) { const n=Number(v); if (Number.isFinite(n)) rec[k]=n/0.0068; } }
+        for (const k of ['C+Load','ASP Local','ASP USD','Price Lock','Floor Price']) { const v=rec[k]; if (!isMissing(v)) { const n=Number(v); if (Number.isFinite(n)) rec[k]=n/0.0068; } }
         for (const comp of Object.values(rec.CompareData)) { const v=comp.aspUSD; if (!isMissing(v)) { const n=Number(v); if (Number.isFinite(n)) comp.aspUSD=n/0.0068; } }
       }
     }
