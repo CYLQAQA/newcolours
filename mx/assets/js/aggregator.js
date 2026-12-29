@@ -298,7 +298,7 @@
 
     function createAliasRecord(aliasModelGrade, pricingSku, costSource, aspSource){
       const rec={
-        costUSD:undefined, costCurrency:'USD', costVal:undefined,
+        costUSD:undefined, floorUSD:undefined, costCurrency:'USD', costVal:undefined,
         aspUSD:undefined, aspLocal:undefined, aspCurrency:'USD',
         lastSoldDay:undefined,
         originalKey:aliasModelGrade,
@@ -308,6 +308,7 @@
       };
       if(costSource && costSource.rec){
         rec.costUSD=costSource.rec.costUSD;
+        rec.floorUSD=costSource.rec.floorUSD;
         rec.costCurrency=costSource.rec.costCurrency;
         rec.costVal=costSource.rec.costVal;
       }
@@ -328,6 +329,10 @@
         targetRec.costCurrency=costSource.rec.costCurrency;
         targetRec.costVal=costSource.rec.costVal;
         filled.push('C+Load');
+      }
+      if(costSource && costSource.rec && fieldIsBlank(targetRec.floorUSD) && hasNumber(costSource.rec.floorUSD)){
+        targetRec.floorUSD=costSource.rec.floorUSD;
+        filled.push('Floor Price');
       }
       if(aspSource && aspSource.rec){
         if(fieldIsBlank(targetRec.aspUSD) && hasNumber(aspSource.rec.aspUSD)){
@@ -455,8 +460,9 @@
                 Alias_Name:aliasModelGrade,
                 Filled_From:[costSource&&costSource.rec ? (costSource.rec.originalKey||costSource.alias) : '', aspSource&&aspSource.rec ? (aspSource.rec.originalKey||aspSource.alias) : ''].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(' | '),
                 Cost_USD:(costSource&&hasNumber(costSource.rec.costUSD)) ? Number(costSource.rec.costUSD).toFixed(2) : '',
-                Fields_Filled:['C+Load','Last ASP','Last Sold Day'].filter(f=>{
+                Fields_Filled:['C+Load','Floor Price','Last ASP','Last Sold Day'].filter(f=>{
                   if(f==='C+Load') return costSource&&hasNumber(costSource.rec.costUSD);
+                  if(f==='Floor Price') return costSource&&hasNumber(costSource.rec.floorUSD);
                   if(f==='Last ASP') return aspSource&&hasNumber(aspSource.rec.aspUSD);
                   return aspSource&&!fieldIsBlank(aspSource.rec.lastSoldDay);
                 }).join(' | '),
@@ -948,6 +954,8 @@
               if(costIdx2<0 && /net\s*cpu\s*\+\s*load/i.test(lower)) costIdx2=i;
             });
             let aspIdx2 = headerMap['Last 4w Gross ASP USD']!==undefined ? headerMap['Last 4w Gross ASP USD'] : -1;
+            const floorIdx2=headers.findIndex(h=>/^floor\s*(usd|price)(?:\s*[-(]?usd\)?)?$/i.test(h.trim()));
+            const floorIdx2=headers.findIndex(h=>/^floor\s*(usd|price)(?:\s*[-(]?usd\)?)?$/i.test(h.trim()));
 
             if(modelCapIdx<0 || gradeIdx<0 || countryTypeIdx<0){
               return;
@@ -979,21 +987,27 @@
               const avail=toNumber(availIdx>=0 ? rvals[availIdx] : undefined);
               const cost =toNumber(costIdx2>=0 ? rvals[costIdx2] : undefined);
               const asp  =toNumber(aspIdx2>=0  ? rvals[aspIdx2]  : undefined);
+              const floor=toNumber(floorIdx2>=0 ? rvals[floorIdx2] : undefined);
+              const floor=toNumber(floorIdx2>=0 ? rvals[floorIdx2] : undefined);
 
               if(!aggregatorByRegion[regionKey]) aggregatorByRegion[regionKey]={};
               const regionAgg=aggregatorByRegion[regionKey];
 
-              if(!regionAgg[key]) regionAgg[key]={ costSum:0,costAvailSum:0,totalAvail:0,costMax:undefined,aspMax:undefined,aspSumRaw:0,aspCount:0,canonicalName,sourcePricingSkus };
+              if(!regionAgg[key]) regionAgg[key]={ costSum:0,costAvailSum:0,totalAvail:0,costMax:undefined,floorSum:0,floorAvailSum:0,floorMax:undefined,aspMax:undefined,aspSumRaw:0,aspCount:0,canonicalName,sourcePricingSkus };
               const ag=regionAgg[key];
               ag.sourcePricingSkus=mergeUniqueArrays(ag.sourcePricingSkus || [], sourcePricingSkus);
 
               if(!isNaN(avail) && avail>0){
                 ag.totalAvail += avail;
                 if(!isNaN(cost)){ ag.costSum += avail*cost; ag.costAvailSum += avail; }
+                if(!isNaN(floor)){ ag.floorSum += avail*floor; ag.floorAvailSum += avail; }
+                if(!isNaN(floor)){ ag.floorSum += avail*floor; ag.floorAvailSum += avail; }
               }
               if(!isNaN(cost)){
                 if(ag.costMax===undefined || cost>ag.costMax) ag.costMax=cost;
               }
+              if(!isNaN(floor) && (ag.floorMax===undefined || floor>ag.floorMax)) ag.floorMax=floor;
+              if(!isNaN(floor) && (ag.floorMax===undefined || floor>ag.floorMax)) ag.floorMax=floor;
               if(!isNaN(asp)){
                 if(aspAggMethod==='avg'){ ag.aspSumRaw += asp; ag.aspCount += 1; }
                 else { if(ag.aspMax===undefined || asp>ag.aspMax) ag.aspMax=asp; }
@@ -1009,12 +1023,13 @@
                 if(ag.costAvailSum>0) costUSD=ag.costSum/ag.costAvailSum;
                 else if(ag.costMax!==undefined) costUSD=ag.costMax;
 
+                const floorUSD=ag.floorAvailSum>0 ? ag.floorSum/ag.floorAvailSum : ag.floorMax;
                 let aspUSD;
                 if(aspAggMethod==='avg') aspUSD = ag.aspCount>0 ? (ag.aspSumRaw/ag.aspCount) : undefined;
                 else aspUSD = ag.aspMax!==undefined ? ag.aspMax : undefined;
 
-                if(costUSD!==undefined || aspUSD!==undefined){
-                  const rec={ costUSD:costUSD, costCurrency:'USD', costVal:costUSD, aspUSD:aspUSD, aspLocal:aspUSD, aspCurrency:'USD', lastSoldDay:undefined, originalKey:ag.canonicalName, sourcePricingSkus:ag.sourcePricingSkus || [] };
+                if(costUSD!==undefined || aspUSD!==undefined || floorUSD!==undefined){
+                  const rec={ floorUSD:floorUSD, costUSD:costUSD, costCurrency:'USD', costVal:costUSD, aspUSD:aspUSD, aspLocal:aspUSD, aspCurrency:'USD', lastSoldDay:undefined, originalKey:ag.canonicalName, sourcePricingSkus:ag.sourcePricingSkus || [] };
                   const existing=summaryByRegion[regionKey][cKey];
                   let update=false;
                   if(!existing) update=true;
@@ -1026,7 +1041,8 @@
                          (rec.aspUSD!==undefined && existing.aspUSD!==undefined && rec.aspUSD>existing.aspUSD)) update=true;
                     }
                   }
-                  if(update) summaryByRegion[regionKey][cKey]=rec;
+                  if(update) {if(rec.floorUSD===undefined && existing) rec.floorUSD=existing.floorUSD; summaryByRegion[regionKey][cKey]=rec;}
+                  else if(existing && existing.floorUSD===undefined && rec.floorUSD!==undefined) existing.floorUSD=rec.floorUSD;
                 }
               });
             });
@@ -1062,7 +1078,7 @@
               const cost =toNumber(costIdx2>=0 ? rvals[costIdx2] : undefined);
               const asp  =toNumber(aspIdx2>=0  ? rvals[aspIdx2]  : undefined);
 
-              if(!aggregator[key]) aggregator[key]={ costSum:0,costAvailSum:0,totalAvail:0,costMax:undefined,aspMax:undefined,aspSumRaw:0,aspCount:0,canonicalName,sourcePricingSkus };
+              if(!aggregator[key]) aggregator[key]={ costSum:0,costAvailSum:0,totalAvail:0,costMax:undefined,floorSum:0,floorAvailSum:0,floorMax:undefined,aspMax:undefined,aspSumRaw:0,aspCount:0,canonicalName,sourcePricingSkus };
               const ag=aggregator[key];
               ag.sourcePricingSkus=mergeUniqueArrays(ag.sourcePricingSkus || [], sourcePricingSkus);
 
@@ -1085,12 +1101,13 @@
               if(ag.costAvailSum>0) costUSD=ag.costSum/ag.costAvailSum;
               else if(ag.costMax!==undefined) costUSD=ag.costMax;
 
+              const floorUSD=ag.floorAvailSum>0 ? ag.floorSum/ag.floorAvailSum : ag.floorMax;
               let aspUSD;
               if(aspAggMethod==='avg') aspUSD = ag.aspCount>0 ? (ag.aspSumRaw/ag.aspCount) : undefined;
               else aspUSD = ag.aspMax!==undefined ? ag.aspMax : undefined;
 
-              if(costUSD!==undefined || aspUSD!==undefined){
-                const rec={ costUSD:costUSD, costCurrency:'USD', costVal:costUSD, aspUSD:aspUSD, aspLocal:aspUSD, aspCurrency:'USD', lastSoldDay:undefined, originalKey:ag.canonicalName, sourcePricingSkus:ag.sourcePricingSkus || [] };
+              if(costUSD!==undefined || aspUSD!==undefined || floorUSD!==undefined){
+                const rec={ floorUSD:floorUSD, costUSD:costUSD, costCurrency:'USD', costVal:costUSD, aspUSD:aspUSD, aspLocal:aspUSD, aspCurrency:'USD', lastSoldDay:undefined, originalKey:ag.canonicalName, sourcePricingSkus:ag.sourcePricingSkus || [] };
                 const existing=summaryByRegion[region][cKey];
                 let update=false;
                 if(!existing) update=true;
@@ -1102,7 +1119,8 @@
                        (rec.aspUSD!==undefined && existing.aspUSD!==undefined && rec.aspUSD>existing.aspUSD)) update=true;
                   }
                 }
-                if(update) summaryByRegion[region][cKey]=rec;
+                if(update) {if(rec.floorUSD===undefined && existing) rec.floorUSD=existing.floorUSD; summaryByRegion[region][cKey]=rec;}
+                else if(existing && existing.floorUSD===undefined && rec.floorUSD!==undefined) existing.floorUSD=rec.floorUSD;
               }
             });
           }
@@ -1234,6 +1252,7 @@
       regions.forEach(r=>{
         const cTh=document.createElement('th'); cTh.textContent=`C+Load(USD)(${r})`; hr.appendChild(cTh);
         const aspCurr=(regionMeta[r].aspCurrency||'USD').toUpperCase();
+        const fTh=document.createElement('th'); fTh.textContent=`Floor Price(USD)(${r})`; hr.appendChild(fTh);
         const aTh=document.createElement('th'); aTh.textContent=`Last ASP(${aspCurr})(${r})`; hr.appendChild(aTh);
         if(aspCurr!=='USD'){
           const rate=fxRates[aspCurr];
@@ -1250,6 +1269,7 @@
         regions.forEach(r=>{
           const row=summaryByRegion[r][k];
           const cTd=document.createElement('td'); cTd.textContent=(row&&row.costUSD!==undefined)?row.costUSD.toFixed(2):''; tr.appendChild(cTd);
+          const fTd=document.createElement('td'); fTd.textContent=(row&&row.floorUSD!==undefined && row.floorUSD!==null)?Number(row.floorUSD).toFixed(2):''; tr.appendChild(fTd);
           const aTd=document.createElement('td'); aTd.textContent=(row&&row.aspLocal!==undefined)?row.aspLocal.toFixed(2):''; tr.appendChild(aTd);
           const aspCurr=(regionMeta[r].aspCurrency||'USD').toUpperCase();
           if(aspCurr!=='USD'){
