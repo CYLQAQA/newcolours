@@ -270,10 +270,6 @@
             <span class="field-label">Offer Column</span>
             <select id="offerCol" class="select"></select>
           </div>
-          <div class="field">
-            <span class="field-label">Floor Price Column <span class="opt">optional</span></span>
-            <select id="floorPriceCol" class="select"><option value="">None / blank floor price</option></select>
-          </div>
         </div>
       </div>
 
@@ -292,11 +288,7 @@
           <label class="check"><input id="reserveOriginal" type="checkbox" /><span>Reserve original request columns in output</span></label>
           <label class="check"><input id="jpy" type="checkbox" /><span>Japanese yen</span></label>
           <label class="check"><input id="dropNoCloadCheckbox" type="checkbox" /><span>Drop rows with no C+Load</span></label>
-          <label class="check"><input id="includeFloorPrice" type="checkbox" /><span>Include Floor Price column (optional)</span></label>
-          <label class="check" style="flex-direction:column;align-items:flex-start;gap:6px">
-            <span class="field-label">Floor Price markup on C+Load <span class="opt">fallback when source Floor Price missing</span></span>
-            <span class="fx-inline"><input id="floorMarkup" class="input" type="number" step="any" value="0" style="max-width:105px" /><span class="muted">% (0% = C+Load)</span></span>
-          </label>
+          <label class="check"><input id="includeFloorPrice" type="checkbox" /><span>Include Floor Price from Available to Sell (optional)</span></label>
           <label class="check"><input id="hideCload" type="checkbox" /><span>Hide C+Load column in Excel</span></label>
           <label class="check"><input id="hideOffer" type="checkbox" /><span>Hide Offer column in Excel</span></label>
           <label class="check"><input id="hideCalculations" type="checkbox" /><span>Hide calculation columns in Excel (Margin, Total Offer, Total Margin, GP%, Dif)</span></label>
@@ -342,8 +334,8 @@
   <div class="footer-note">Excel libraries (SheetJS, ExcelJS) load from CDN. Your spreadsheet files are processed locally in the browser and never uploaded.</div>
 </div>
 
-<script src="assets/js/aggregator.js"></script>
-<script src="assets/js/generator.js?v=floor-fallback-20261229"></script>
+<script src="assets/js/aggregator.js?v=source-floor-20261229"></script>
+<script src="assets/js/generator.js?v=source-floor-20261229"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/ui.js"></script>
 </body>
