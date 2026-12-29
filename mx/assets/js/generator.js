@@ -321,21 +321,38 @@
     for(const [h,w] of Object.entries(widths)) if(gi[h]) ws.getColumn(gi[h]).width=w;
     for(const reg of compareRegions){ws.getColumn(gi[`Last ASP(USD) - ${reg}`]).width=18;ws.getColumn(gi[`Dif - ${reg}`]).width=15;if(includeLast)ws.getColumn(gi[`Last Sold Day - ${reg}`]).width=16;}
     const maxCol=ws.columnCount; for(let rr=1;rr<=totalRow;rr++) for(let cc=1;cc<=maxCol;cc++) applyBorder(ws.getCell(rr,cc)); for(let rr=ss;rr<=summaryEnd;rr++) [gi.Region,gi['Total Offer'],gi['Total Margin'],gi['GP%']].forEach(cc=>applyBorder(ws.getCell(rr,cc)));
-    // Keep calculation references intact while allowing cleaner on-screen exports.
-    if(hideCload) ws.getColumn(gi['C+Load']).hidden=true;
-    if(hideOffer) {
-      ws.getColumn(gi[offerHeader]).hidden=true;
-      if(reserve && state.req.headers.includes($('offerCol').value)) ws.getColumn(state.req.headers.indexOf($('offerCol').value)+1).hidden=true;
-    }
-    if(hideCalculations) {
-      // Keep formulas available for internal use but hide computed margin and difference fields.
-      for (const key of ['Margin','Total Offer','Total Margin','GP%','Dif','Price Lock Dif']) {
-        if (gi[key]) ws.getColumn(gi[key]).hidden=true;
+    // Removal is real removal, not Excel's reversible "hidden" state.
+    // Convert cached formulas to fixed values BEFORE removing dependent columns,
+    // preventing broken #REF formulas and avoiding exporting cost/offer formulas.
+    if(hideCload || hideOffer || hideCalculations) {
+      const remove=new Set();
+      if(hideCload) remove.add(gi['C+Load']);
+      if(hideOffer) remove.add(gi[offerHeader]);
+      if(hideCalculations) {
+        for(const k of ['Margin','Total Offer','Total Margin','GP%','Dif','Price Lock Dif']) {
+          if(gi[k]) remove.add(gi[k]);
+        }
+        for(const reg of compareRegions) if(gi[`Dif - ${reg}`]) remove.add(gi[`Dif - ${reg}`]);
       }
-      for (const reg of compareRegions) {
-        const idx=gi[`Dif - ${reg}`];
-        if(idx) ws.getColumn(idx).hidden=true;
+      if(reserve) {
+        for(let i=0;i<state.req.headers.length;i++) {
+          const header=String(state.req.headers[i]).trim().toLowerCase().replace(/\s+/g,' ');
+          if(hideOffer && state.req.headers[i]===$('offerCol').value) remove.add(i+1);
+          if(hideCload && /^c\s*\+\s*load(?:\s*\(.*\))?$/.test(header)) remove.add(i+1);
+          if(hideCalculations && (/^(margin|total offer|total margin|gp%|dif|price lock dif)$/.test(header) || /^dif\s*-/.test(header))) remove.add(i+1);
+        }
       }
+      // ExcelJS does not recalculate formulas after column deletion; use the
+      // precomputed results to keep remaining totals valid and self-contained.
+      ws.eachRow({includeEmpty:false},row=>{
+        row.eachCell({includeEmpty:false},cell=>{
+          const val=cell.value;
+          if(val && typeof val==='object' && ('formula' in val || 'sharedFormula' in val)) {
+            cell.value=val.result==null ? '' : val.result;
+          }
+        });
+      });
+      [...remove].filter(Number.isInteger).sort((x,y)=>y-x).forEach(idx=>ws.spliceColumns(idx,1));
     }
     ws.views=[{state:'frozen',ySplit:1}];
     return ws;
